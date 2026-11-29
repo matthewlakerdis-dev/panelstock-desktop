@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {calculateLabour,slidesFor,tvMarkup,tvPageUrl,tvDataUrl}=require('../fabrication-display.js');
+const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl}=require('../fabrication-display.js');
 const project={id:'existing-project',name:'Existing <project>',budget:{scopeM2:100,labourBudget:24000,hourlyWage:45,cncHours:90,fabHours:180,cncDailyTarget:10,fabDailyTarget:8},metrics:{cncM2:80,fabricatedM2:60,cncTodayM2:5,fabricatedTodayM2:4,pendingSheets:2,completedSheets:20,unmeasuredCncSheets:0}};
 test('manual wage calculations distinguish missing values and budget overspend',()=>{
  assert.equal(calculateLabour(project.budget).estimatedWages,12150);
@@ -32,4 +32,25 @@ test('live TV opens on the website and fetches its read-only data from the separ
  const staging='https://panelstock-reports-staging.matthewlakerdis.workers.dev';
  assert.equal(new URL(tvPageUrl(staging,token)).origin,staging);assert.equal(new URL(tvDataUrl(staging,token)).origin,staging);
  const html=fs.readFileSync(new URL('../fabrication-tv.html',`file://${__filename}`),'utf8');assert.ok(html.includes('PANELSTOCK_FABRICATION_WORKER_URL="'+backend+'"'));
+});
+test('the dashboard shows every selected project and all three TV sections together',()=>{
+ const second={...project,id:'second-project',name:'Second job',projectNumber:'JOB-2',budget:{...project.budget,labourBudget:10000}};
+ const snapshot={projects:[project,second],serverTime:'2026-11-30T01:00:00Z'};
+ const html=dashboardMarkup(snapshot);
+ assert.match(html,/Existing &lt;project&gt;/);assert.match(html,/Second job/);assert.match(html,/JOB-2/);assert.match(html,/2 projects shown/);
+ for(const label of ['CNC complete','Fabricated / QA approved',"Today's output",'CNC today','Fabricated today','Labour budget','Estimated wages used','Average hourly wage','CNC / fabrication hours','Sheets awaiting CNC','Fabrication scope','Fabrication progress'])for(const card of html.matchAll(/<article[\s\S]*?<\/article>/g))assert.ok(card[0].includes(label),label);
+ for(const value of ['60% fabricated','$12,150','$11,850','Over wage budget','$2,150','Target 10 panel m²','Target 8 panel m²'])assert.ok(html.includes(value),value);
+ assert.ok(!html.includes('data-next'),'The dashboard does not require slideshow controls');
+ for(const slide of slidesFor(snapshot)){
+  const tv=tvMarkup(slide,snapshot,0,6,false);
+  for(const amount of [...tv.matchAll(/\$[\d,]+/g)].map(match=>match[0]))assert.ok(html.includes(amount),amount);
+ }
+});
+test('dashboard empty, missing-input and stale states stay explicit',()=>{
+ assert.match(dashboardMarkup({projects:[]}),/No projects selected/);
+ const blank=Object.fromEntries(Object.keys(project.budget).map(key=>[key,0]));
+ const snapshot={projects:[{...project,budget:blank}],serverTime:'2026-11-30T01:00:00Z'};
+ const html=dashboardMarkup(snapshot,true);
+ for(const marker of ['Connection lost','last saved data','Scope not configured','Daily target not configured','Wage budget not configured','Enter a wage budget and hourly wage'])assert.ok(html.includes(marker),marker);
+ assert.ok(!html.includes('$0'),'Missing wages are not presented as zero cost');
 });

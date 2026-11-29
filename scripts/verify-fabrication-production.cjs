@@ -8,9 +8,10 @@ async function verify(){
     const bytes=fs.readFileSync(path.join(__dirname,'..',file)),digest=createHash('sha256').update(bytes).digest('hex').slice(0,12);
     expected[file]=file+'?v='+digest;
     const response=await get(site+'/'+expected[file]);assert.ok(bytes.equals(Buffer.from(await response.arrayBuffer())),'Published asset differs: '+file);
+    if(file.endsWith('.js'))for(const marker of ['function dashboardMarkup','data-dashboard','TV slideshow preview · optional'])assert.ok(bytes.toString().includes(marker),'Missing live dashboard: '+marker);
   }
   const html=await(await get(site+'/?page=fabrication-tv&release='+expected['fabrication-display.js'].split('=')[1])).text();
-  for(const marker of ['PANELSTOCK_FABRICATION_TV_ENABLED=true','function FabricationTvPage','key:"fabrication-tv",label:"Fabrication TV"',...Object.values(expected)])assert.ok(html.includes(marker),'Missing live navigation or asset: '+marker);
+  for(const marker of ['PANELSTOCK_FABRICATION_TV_ENABLED=true','function FabricationTvPage','key:"fabrication-tv",label:"Fabrication tracker"',...Object.values(expected)])assert.ok(html.includes(marker),'Missing live navigation or asset: '+marker);
   const tv=await(await get(site+'/fabrication-tv.html?release='+Date.now())).text();
   for(const marker of ['PANELSTOCK_FABRICATION_WORKER_URL="'+api+'"','mountTV',...Object.values(expected)])assert.ok(tv.includes(marker),'Missing TV configuration: '+marker);
   const health=await(await get(api+'/fabrication-tv/health')).json();assert.deepEqual(health,{ok:true,enabled:true,staging:false});
