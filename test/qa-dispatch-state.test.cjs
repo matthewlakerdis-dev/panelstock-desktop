@@ -23,7 +23,7 @@ function harness({kind='qa',items=[],loads=[],fetcher,live=false}={}){
   vm.createContext(context);vm.runInContext(kind==='qa'?qaCode:dispatchCode,context);
   function render(props={}){stateIndex=refIndex=effectIndex=0;const result=kind==='qa'?context.QaCenter({username:'admin',isAdmin:true,canManage:true,canDispatch:false,...props}):context.PanelDispatchLoads();while(pendingEffects.length)pendingEffects.shift()();return result;}
   function unmount(){for(const effect of effects)effect.cleanup?.();}
-  return {render,states,refs,requests,win,doc,timers,unmount};
+  return {render,states,refs,requests,win,doc,timers,unmount,context};
 }
 function counts(tree){const result={};for(const label of ['Awaiting QA','Recut required','Approved']){const card=nodes(tree).find(node=>node.tag==='button'&&node.children.some(child=>child?.tag==='span'&&text(child)===label));result[label]=Number(text(nodes(card).find(node=>node.tag==='strong')));}return result;}
 function expand(tree){nodes(tree).find(node=>node.tag==='button'&&node.props?.['aria-expanded']===false)?.props.onClick();}
@@ -47,12 +47,10 @@ function candidateFixture(){
 }
 function openReplacement(view){let tree=view.render();expand(tree);tree=view.render();const action=linkAction(originalRow(tree));assert.ok(action);action.props.onClick();return view.render();}
 
-test('replacement dropdown offers only completed approved matching panels that are unclaimed and newer than the failure',()=>{
-  const {items,approved}=candidateFixture(),view=harness({items}),tree=openReplacement(view);
-  const select=nodes(tree).find(node=>node.tag==='select');assert.ok(select);
-  const options=nodes(select).filter(node=>node.tag==='option'&&node.props.value);
-  assert.deepEqual(options.map(node=>node.props.value),[approved.id]);
-  assert.equal(linkAction(tree).props.disabled,true,'explicit selection is required');
+test('replacement selection opens a scoped server-backed selector for the failed panel',()=>{
+  const {items,original}=candidateFixture(),view=harness({items}),tree=openReplacement(view);
+  assert.equal(tree.tag.name,'QaRecutSelection');
+  assert.equal(tree.props.item.id,original.id);assert.equal(tree.props.choice,'');assert.equal(tree.props.isAdmin,true);assert.equal(typeof tree.props.onSaved,'function');
 });
 
 test('a linked replacement awaiting QA opens that replacement rather than the failed original',()=>{
@@ -63,31 +61,27 @@ test('a linked replacement awaiting QA opens that replacement rather than the fa
 
 test('recording a separate recut remains available only for an unresolved raw recut',()=>{
   const raw={...blocked(),status:'recut',qaBlocker:'Recut required',resolvedSeparatelyAt:null},view=harness({items:[raw]});let tree=view.render();nodes(tree).find(node=>node.tag==='button'&&node.children.some(child=>child?.tag==='span'&&text(child)==='Recut required')).props.onClick();tree=view.render();expand(tree);tree=view.render();
-  const action=button(originalRow(tree),'Resolve recut');assert.ok(action);action.props.onClick();tree=view.render();assert.ok(button(tree,'Record separate recut'));
-  const replaced=harness({items:[blocked()]});assert.equal(button(openReplacement(replaced),'Record separate recut'),undefined);
+  const action=button(originalRow(tree),'Mark as recut');assert.ok(action);action.props.onClick();tree=view.render();assert.equal(tree.props.item.status,'recut');
+  const replaced=harness({items:[blocked()]});assert.equal(openReplacement(replaced).props.item.status,'replaced');
 });
 
-test('explicit replacement linking posts the selected approval and updates QA counts from the server response',async()=>{
+test('confirmed replacement linking updates QA counts from the server response',async()=>{
   const {items,original,approved}=candidateFixture(),updated={...original,replacementId:approved.id,replacementReference:approved.reference,qaResolved:true,qaBlocker:''};
-  const view=harness({items,fetcher:async()=>({ok:true,json:async()=>qaData([updated,approved])})});
-  let tree=openReplacement(view);nodes(tree).find(node=>node.tag==='select').props.onChange({target:{value:approved.id}});tree=view.render();
-  nodes(tree).find(node=>node.tag==='form').props.onSubmit({preventDefault(){}});await settle();
-  assert.equal(view.requests.length,1);assert.equal(view.requests[0].url,'https://worker.example.test/qa/recut/resolve?view=queue');
-  assert.deepEqual(JSON.parse(view.requests[0].options.body),{id:original.id,replacementId:approved.id,reason:'Approved replacement selected in QA Centre'});
-  tree=view.render();assert.deepEqual(counts(tree),{'Awaiting QA':0,'Recut required':0,Approved:2});
+  const view=harness({items});
+  const tree=openReplacement(view);tree.props.onSaved({...qaData([updated,approved]),item:updated},false);
+  assert.deepEqual(counts(view.render()),{'Awaiting QA':0,'Recut required':0,Approved:2});
 });
 
 test('a refresh started before linking cannot overwrite the successful replacement response',async()=>{
   const {items,original,approved}=candidateFixture(),stale=deferred(),updated={...original,replacementId:approved.id,qaResolved:true,qaBlocker:''};let getCount=0;
-  const view=harness({items,live:true,fetcher:async(url,options)=>options?.method?{ok:true,json:async()=>qaData([updated,approved])}:++getCount===1?{ok:true,json:async()=>qaData(items)}:stale.promise});
-  view.render();await settle();view.win.emit('panelstock-remote-change');let tree=openReplacement(view);nodes(tree).find(node=>node.tag==='select').props.onChange({target:{value:approved.id}});tree=view.render();nodes(tree).find(node=>node.tag==='form').props.onSubmit({preventDefault(){}});await settle();
+  const view=harness({items,live:true,fetcher:async()=>++getCount===1?{ok:true,json:async()=>qaData(items)}:stale.promise});
+  view.render();await settle();view.win.emit('panelstock-remote-change');const tree=openReplacement(view);tree.props.onSaved({...qaData([updated,approved]),item:updated},false);
   assert.deepEqual(counts(view.render()),{'Awaiting QA':0,'Recut required':0,Approved:2});stale.resolve({ok:true,json:async()=>qaData(items)});await settle();assert.deepEqual(counts(view.render()),{'Awaiting QA':0,'Recut required':0,Approved:2});view.unmount();
 });
 
-test('a rejected link retains the selected replacement and the form so an operator can retry safely',async()=>{
-  const {items,approved}=candidateFixture(),view=harness({items,fetcher:async()=>({ok:false,json:async()=>({error:'This replacement was claimed by another panel. Refresh and choose another.'})})});
-  let tree=openReplacement(view);nodes(tree).find(node=>node.tag==='select').props.onChange({target:{value:approved.id}});tree=view.render();nodes(tree).find(node=>node.tag==='form').props.onSubmit({preventDefault(){}});await settle();tree=view.render();
-  assert.match(text(tree),/This replacement was claimed by another panel/);assert.equal(nodes(tree).find(node=>node.tag==='select').props.value,approved.id);assert.equal(linkAction(tree).props.disabled,false);assert.equal(view.requests.length,1);
+test('a late successful selector cannot update QA after its account changes',()=>{
+  const {items,original,approved}=candidateFixture(),updated={...original,replacementId:approved.id,qaResolved:true,qaBlocker:''},view=harness({items});
+  const tree=openReplacement(view),before=JSON.stringify(view.states);view.context.PanelStock.username='another-admin';tree.props.onSaved({...qaData([updated,approved]),item:updated},false);assert.equal(JSON.stringify(view.states),before);
 });
 
 for(const kind of ['qa','dispatch'])test(`${kind} has an explicit Refresh action that reloads its endpoint`,async()=>{
@@ -121,4 +115,9 @@ test('an uncut dispatch panel still shows routing as the next step even without 
   const tree=harness({kind:'dispatch',loads:[load]}).render();
   assert.match(text(tree),/Awaiting routing/);assert.doesNotMatch(text(tree),/Awaiting QA/);
   assert.equal(button(tree,'Dispatch load').props.disabled,true);
+});
+
+
+test('linked originals show the current downstream CNC blocker when an intermediate remake failed',()=>{
+ const original={...blocked(),replacementId:'first-remake',replacementStatus:'awaiting_routing',qaBlocker:'Replacement awaiting CNC'},remake=panel('first-remake','A-99',{status:'recut',qaResolved:false,qaBlocker:'Recut required'}),view=harness({items:[original,remake]});let tree=view.render();expand(tree);tree=view.render();assert.match(text(originalRow(tree)),/Remade panel in CNC/);assert.doesNotMatch(text(originalRow(tree)),/Remade panel requires recut/);
 });
