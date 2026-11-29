@@ -2,8 +2,10 @@
 <!-- Publish saved-drafts layout: 2026-10-09 -->
 <html lang="en">
 <head>
-<script>globalThis.PANELSTOCK_GATE_PROGRESS_ENABLED=true;</script>
+<script>globalThis.PANELSTOCK_GATE_PROGRESS_ENABLED=true;globalThis.PANELSTOCK_FABRICATION_TV_ENABLED=true;</script>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="fabrication-display.css?v=fabrication-tv-1" />
+<script src="fabrication-display.js?v=fabrication-tv-1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>PanelStock — Desktop</title>
 <meta name="theme-color" content="#0f172a" />
@@ -14880,6 +14882,7 @@ ${xrefStart}
     const canUsePurchaseRequests=isAdmin||taskAccess["purchase-requests.create"]===true||taskAccess["purchase-requests.manage"]===true;
     const permittedPages = [
       ...(canUsePurchaseRequests?[["purchase-requests",null]]:[]),
+      ...(globalThis.PANELSTOCK_FABRICATION_TV_ENABLED&&isAdmin?[["fabrication-tv",null]]:[]),
       ['workshop','factory.stock'],['receive','factory.receive'],...(can('factory.dispatch')||can('factory.jobs')?[['dispatch',null]]:[]),['transfer','factory.transfer'],['damage','factory.damage'],['cnc','factory.cnc'],...(isAdmin?[['cnc-settings',null],['qa-settings',null],['dispatch-settings',null]]:[]),
       ...(isAdmin||can('site.orders.manage')?[['projects',null]]:[]),['orders','site.orders.view'],...(globalThis.PANELSTOCK_GATE_PROGRESS_ENABLED?[['gate-progress','site.orders.view']]:[]),['schedule',can('schedule.view')?'schedule.view':'schedule.cnc.view'],['jobs','factory.jobs'],['qa','factory.qa'],
       ...(isAdmin?[['org-chart',null],['access',null],['audit',null],['reports',null]]:[]),['notifications',null],['support',null],['profile',null],['settings','factory.settings']
@@ -14893,7 +14896,7 @@ ${xrefStart}
       {key:"stockGroup",label:"Stock",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Layers,{size:16}),items:[...(can("factory.stock")?[{key:"workshop",label:"SOH",target:"workshop",icon:(0,import_jsx_runtime.jsx)(Layers,{size:16})}]:[]),...(can("factory.receive")?[{key:"receive",label:"Receive",target:"receive",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Package,{size:16})}]:[]),...(can("factory.damage")?[{key:"damage",label:"Damage",target:"damage",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(AlertTriangle,{size:16})}]:[]),...(can("factory.transfer")?[{key:"transfer",label:"Convert",target:"transfer",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Scissors,{size:16})}]:[])]},
       {key:"cncGroup",label:"CNC",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(CncRouterIcon,{size:16}),items:[...(can("factory.cnc")?[{key:"cnc",label:"CNC Tracker",target:"cnc",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(CncRouterIcon,{size:16})}]:[]),...(isAdmin?[{key:"cnc-settings",label:"CNC Settings",target:"cnc-settings",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Settings2,{size:16})}]:[]),...(productionTrackerShare?.token&&productionTrackerShare.username===username&&PanelStock.username===username?[{key:"production-tracker",label:"Production Tracker",href:"https://cnc.panelstockhq.com/cnc-tracker?token="+encodeURIComponent(productionTrackerShare.token),icon:(0,import_jsx_runtime.jsx)(FileSpreadsheet,{size:16})}]:[])]},
       {key:"purchasingGroup",label:"Purchasing",icon:(0,import_jsx_runtime.jsx)(ClipboardList,{size:16}),items:canUsePurchaseRequests?[{key:"purchase-requests",label:"Purchase Requests",target:"purchase-requests",icon:(0,import_jsx_runtime.jsx)(ClipboardList,{size:16})}]:[]},
-      {key:"workGroup",label:"Work",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Briefcase,{size:16}),items:[...(can("schedule.view")||can("schedule.cnc.view")?[{key:"schedule",label:"Schedule",target:"schedule",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(ScheduleCalendarIcon,{size:16})}]:[]),...(isAdmin||can("site.orders.manage")?[{key:"projects",label:"Projects",target:"projects",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Briefcase,{size:16})}]:[]),...(can("site.orders.view")?[{key:"orders",label:"Site Orders",target:"orders",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(ClipboardList,{size:16})}]:[]),...(globalThis.PANELSTOCK_GATE_PROGRESS_ENABLED&&can("site.orders.view")?[{key:"gate-progress",label:"Gate Progress",target:"gate-progress",icon:(0,import_jsx_runtime.jsx)(ClipboardList,{size:16})}]:[])]},
+      {key:"workGroup",label:"Work",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Briefcase,{size:16}),items:[...(globalThis.PANELSTOCK_FABRICATION_TV_ENABLED&&isAdmin?[{key:"fabrication-tv",label:"Fabrication TV",target:"fabrication-tv",icon:(0,import_jsx_runtime.jsx)(Briefcase,{size:16})}]:[]),...(can("schedule.view")||can("schedule.cnc.view")?[{key:"schedule",label:"Schedule",target:"schedule",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(ScheduleCalendarIcon,{size:16})}]:[]),...(isAdmin||can("site.orders.manage")?[{key:"projects",label:"Projects",target:"projects",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Briefcase,{size:16})}]:[]),...(can("site.orders.view")?[{key:"orders",label:"Site Orders",target:"orders",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(ClipboardList,{size:16})}]:[]),...(globalThis.PANELSTOCK_GATE_PROGRESS_ENABLED&&can("site.orders.view")?[{key:"gate-progress",label:"Gate Progress",target:"gate-progress",icon:(0,import_jsx_runtime.jsx)(ClipboardList,{size:16})}]:[])]},
       {key:"dispatchGroup",label:"Dispatch",icon:(0,import_jsx_runtime.jsx)(Truck,{size:16}),items:can("factory.dispatch")||can("factory.jobs")?[{key:"dispatch",label:"Orders & history",target:"dispatch",icon:(0,import_jsx_runtime.jsx)(Truck,{size:16})}]:[]},
       {key:"qaGroup",label:"QA",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(ClipboardList,{size:16}),items:[...(can("factory.qa")?[{key:"qa",label:"QA Check",target:"qa",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(ClipboardList,{size:16})}]:[]),...(isAdmin?[{key:"qa-settings",label:"QA Settings",target:"qa-settings",icon:/* @__PURE__ */ (0,import_jsx_runtime.jsx)(Settings2,{size:16})}]:[])]},
       {key:"safetyGroup",label:"Safety",icon:(0,import_jsx_runtime.jsx)(ClipboardList,{size:16}),items:[...(safetyNavItem?[{...safetyNavItem,key:"safety"}]:[]),...(signInRegisterNavItem?[{...signInRegisterNavItem,key:"sign-in-register"}]:[])]},
@@ -14915,7 +14918,7 @@ ${xrefStart}
         }
       );
     }
-    const pageLabels = { cad: "Panel CAD", workshop: "SOH", stock: "Stock", receive: "Receive", dispatch: "Orders & history", transfer:"Convert", damage: "Damage", cnc: "CNC Tracker", "cnc-settings":"CNC Settings", qa:"QA Check", "qa-settings":"QA Settings", "dispatch-settings":"Dispatch Settings", projects:"Projects", "purchase-requests":"Purchase Requests", orders: "Site Orders", "gate-progress":"Gate Progress", schedule: "Schedule", jobs: "Jobs", "org-chart": "Organisation chart", access: "User Access", audit:"Audit Centre", reports:"Reports", notifications:"Notifications", support:"Support", profile:"My Profile", settings: "Settings" };
+    const pageLabels = { cad: "Panel CAD", workshop: "SOH", stock: "Stock", receive: "Receive", dispatch: "Orders & history", transfer:"Convert", damage: "Damage", cnc: "CNC Tracker", "cnc-settings":"CNC Settings", qa:"QA Check", "qa-settings":"QA Settings", "dispatch-settings":"Dispatch Settings", "fabrication-tv":"Fabrication TV", projects:"Projects", "purchase-requests":"Purchase Requests", orders: "Site Orders", "gate-progress":"Gate Progress", schedule: "Schedule", jobs: "Jobs", "org-chart": "Organisation chart", access: "User Access", audit:"Audit Centre", reports:"Reports", notifications:"Notifications", support:"Support", profile:"My Profile", settings: "Settings" };
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex h-screen bg-slate-50 text-slate-900 font-sans", children: [
       (0,import_jsx_runtime.jsx)(ExcelOrderAction,{username}),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", { className: "w-60 bg-slate-900 flex flex-col shrink-0", children: [
@@ -14990,6 +14993,7 @@ ${xrefStart}
           ),
           tab === "cnc-settings" && isAdmin && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CncSettingsPage, { settings:cncSettings, onSaved:setCncSettings }),
           tab === "gate-progress" && globalThis.PANELSTOCK_GATE_PROGRESS_ENABLED && can("site.orders.view") && (0, import_jsx_runtime.jsx)(GateProgressPage, {username}),
+          tab === "fabrication-tv" && globalThis.PANELSTOCK_FABRICATION_TV_ENABLED && isAdmin && (0,import_jsx_runtime.jsx)(FabricationTvPage,{username}),
           tab === "purchase-requests" && canUsePurchaseRequests && (0,import_jsx_runtime.jsx)(PurchaseRequestsPage,{username}),
           tab === "orders" && can("site.orders.view") && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OrdersPage, { canCreate: can("site.orders.create"), canManage: can("site.orders.manage"), canDispatch: can("factory.dispatch"), scheduleAccess:{view:can("schedule.view")||can("schedule.cnc.view"),general:can("schedule.manage"),cnc:can("schedule.cnc.manage")},isAdmin }),
           tab === "projects" && (isAdmin || can("site.orders.manage")) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OrdersPage, { canCreate: false, canManage: can("site.orders.manage"), isAdmin, projectsOnly: true }),
@@ -17407,6 +17411,15 @@ return e("div",{className:"relative block text-xs font-medium text-slate-600"},e
     return h("section",{className:"ps-order-form-section","aria-label":"Admin notes"},h("div",{className:"flex items-center justify-between gap-3"},h("h3",null,"Admin notes"),h("button",{type:"button",disabled:loading||saving,onClick:load,className:"rounded-lg border px-3 py-2 text-sm"},loading?"Loading…":"Refresh notes")),h("p",{className:"text-sm text-slate-500"},"Notes from the office, visible to the order requester."),error&&h("p",{role:"alert",className:"text-sm text-red-700"},error),notice&&h("p",{role:"status"},notice),notes?notes.length?notes.map(note=>h("article",{key:note.id,className:"mt-3 rounded-lg border border-slate-200 p-3"},h("strong",null,note.author),h("small",{className:"ml-2 text-slate-500"},new Date(note.createdAt).toLocaleString("en-AU",{timeZone:"Australia/Brisbane"})+" (Brisbane)"),h("p",{className:"mt-2 whitespace-pre-wrap break-words text-sm"},note.text))):h("p",{className:"text-sm text-slate-500"},"No admin notes yet."):h("p",{role:"status"},"Loading admin notes…"),isAdmin&&h("div",{className:"mt-4"},h("label",{className:"block text-sm font-semibold"},"New admin note ",h("span",{style:{color:"#dc2626"},"aria-hidden":true},"*"),h("textarea",{"aria-label":"New admin note","aria-required":true,maxLength:2000,rows:3,disabled:saving,value:draft.text,onChange:event=>edit(event.target.value),className:"mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"})),h("button",{type:"button",disabled:saving||!draft.text.trim(),onClick:save,className:"mt-3 rounded-lg bg-cyan-800 px-4 py-2 text-sm font-semibold text-white"},saving?"Saving…":"Add admin note")));
   }
 
+  function FabricationTvPage({username}) {
+    const root=useRef(null);
+    useEffect(()=>{
+      if(!root.current||PanelStock.username!==username)return;
+      const view=window.PanelStockFabricationDisplay.mount(root.current,{username,workerUrl:BAKED_WORKER_URL,currentUsername:()=>PanelStock.username,apiFetch:(url,options)=>PanelStock.apiFetch(url,options),confirm:options=>PanelStock.confirm(options)});
+      return()=>view.destroy();
+    },[username]);
+    return (0,import_jsx_runtime.jsx)("div",{ref:root,children:"Loading Fabrication TV…"});
+  }
   function PurchaseRequestsPage({username}) {
     const root=useRef(null);
     useEffect(()=>{
