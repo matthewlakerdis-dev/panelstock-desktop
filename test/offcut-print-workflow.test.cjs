@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const app = fs.readFileSync(require.resolve('../index.html'), 'utf8').replace(/\r\n/g, '\n');
 const labelModule = fs.readFileSync(require.resolve('../offcut-labels.js'), 'utf8');
 const workshopModule = fs.readFileSync(require.resolve('../workshop-stock.js'), 'utf8');
+const partRowsModule = require('../cnc-part-rows.js');
 const shell = app;
 
 // Exercise the production handlers without booting the whole React application.
@@ -25,6 +26,7 @@ const helpers = formatters + '\n' + [
   ['cncSheetKey', 0], ['cncPdfImportPlan', 0], ['cncReservedSheets', 2],
   ['offcutStockKey', 0], ['mergeOffcutStock', 0], ['cncWholeOffcutProposal', 0],
   ['cncOffcutError', 2], ['validateCncSchedule', 4],
+  ['cncPartRowsError', 2], ['CncPartsEditor', 2],
   ['printScheduledOffcutLabels', 4], ['addCncPanel', 4],
   ['addCncPanelsBulk', 4], ['completeCncSheet', 4], ['printLabel', 4]
 ].map(([name, indent]) => source(name, indent)).join('\n');
@@ -41,7 +43,7 @@ function runtime({ panels = [], variants = [{ ...stock }], offcuts = [], failPer
   let id = 0, sku = 0;
   const context = vm.createContext({
     module: { exports: {} }, cncPanels: panels, variants, offcuts, transactions: [], username: 'Coordinator', isAdmin: true,
-    PanelStock: { username: 'Coordinator' },
+    PanelStock: { username: 'Coordinator' }, PanelStockCncPartRows: partRowsModule,
     uid: () => 'id-' + (++id), genSku: () => 'OFFCUT-' + (++sku),
     fmtDim: (width, height) => width + ' × ' + height,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
