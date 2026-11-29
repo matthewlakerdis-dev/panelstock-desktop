@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl,shortTvUrl}=require('../fabrication-display.js');
+const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl,shortTvUrl,editableSettings}=require('../fabrication-display.js');
 const project={id:'existing-project',name:'Existing <project>',budget:{scopeM2:100,labourBudget:24000,hourlyWage:45,cncHours:90,fabHours:180,fabHoursAllocated:320,cncDailyTarget:10,fabDailyTarget:8},metrics:{cncM2:80,fabricatedM2:60,cncTodayM2:5,fabricatedTodayM2:4,pendingSheets:2,completedSheets:20,unmeasuredCncSheets:0}};
 test('manual wage calculations distinguish missing values and budget overspend',()=>{
  assert.equal(calculateLabour(project.budget).estimatedWages,12150);
@@ -12,9 +12,9 @@ test('manual wage calculations distinguish missing values and budget overspend',
 });
 test('the slideshow uses only configured projects and renders safe labels and distinct units',()=>{
  const snapshot={projects:[project],slideSeconds:15,serverTime:'2026-11-30T01:00:00Z'},slides=slidesFor(snapshot);
- assert.equal(slides.length,3);assert.deepEqual(slides.map(s=>s.kind),['overview','today','budget']);assert.equal(slidesFor({projects:[]}).length,0);
+ assert.equal(slides.length,2);assert.deepEqual(slides.map(s=>s.kind),['overview','today']);assert.equal(slidesFor({projects:[]}).length,0);
  const overview=tvMarkup(slides[0],snapshot,0,3,false);assert.match(overview,/Existing &lt;project&gt;/);assert.match(overview,/current QA-approved actual area/);
- const budget=tvMarkup(slides[2],snapshot,2,3,false);assert.match(budget,/\$12,150/);assert.match(budget,/\$11,850/);assert.match(budget,/wage-only|Wage-only/);
+ const budget=dashboardMarkup(snapshot);assert.match(budget,/\$12,150/);assert.match(budget,/\$11,850/);assert.match(budget,/wage-only|Wage-only/);
  assert.match(tvMarkup(null,null,0,0,true),/Display unavailable/);
  assert.match(tvMarkup(null,{projects:[]},0,0,false),/No projects selected/);
 });
@@ -33,12 +33,12 @@ test('live TV opens on the website and fetches its read-only data from the separ
  assert.equal(new URL(tvPageUrl(staging,token)).origin,staging);assert.equal(new URL(tvDataUrl(staging,token)).origin,staging);
  const html=fs.readFileSync(new URL('../fabrication-tv.html',`file://${__filename}`),'utf8');assert.ok(html.includes('PANELSTOCK_FABRICATION_WORKER_URL="'+backend+'"'));
 });
-test('the dashboard shows every selected project and all three TV sections together',()=>{
+test('the dashboard shows every selected project and all three project sections together',()=>{
  const second={...project,id:'second-project',name:'Second job',projectNumber:'JOB-2',budget:{...project.budget,labourBudget:10000}};
  const snapshot={projects:[project,second],serverTime:'2026-11-30T01:00:00Z'};
  const html=dashboardMarkup(snapshot);
  assert.match(html,/Existing &lt;project&gt;/);assert.match(html,/Second job/);assert.match(html,/JOB-2/);assert.match(html,/2 projects shown/);
- for(const label of ['CNC complete','Fabricated / QA approved',"Today's output",'CNC today','Fabricated today','Labour budget','Estimated wages used','Average hourly wage','CNC / fabrication hours','Sheets awaiting CNC','Fabrication scope','Fabrication progress'])for(const card of html.matchAll(/<article[\s\S]*?<\/article>/g))assert.ok(card[0].includes(label),label);
+ for(const label of ['CNC complete','Fabricated / QA approved',"Today's output",'CNC today','Fabricated today','Labour budget','Estimated wages used','Average hourly wage','Panel fabrication hours','Sheets awaiting CNC','Fabrication scope','Fabrication progress'])for(const card of html.matchAll(/<article[\s\S]*?<\/article>/g))assert.ok(card[0].includes(label),label);
  for(const value of ['60% fabricated','$12,150','$11,850','Over wage budget','$2,150','Target 10 panel m²','Target 8 panel m²'])assert.ok(html.includes(value),value);
  assert.ok(!html.includes('data-next'),'The dashboard does not require slideshow controls');
  for(const slide of slidesFor(snapshot)){
@@ -55,12 +55,11 @@ test('dashboard empty, missing-input and stale states stay explicit',()=>{
  assert.ok(!html.includes('$0'),'Missing wages are not presented as zero cost');
 });
 
-test('fabrication hours allocation is visible on dashboard and TV without changing hours worked or wage estimates',()=>{
+test('fabrication hours allocation remains on the admin dashboard without changing worked hours or wage estimates',()=>{
  const snapshot={projects:[project],serverTime:'2026-11-30T01:00:00Z'};
- const slide=slidesFor(snapshot).find(slide=>slide.kind==='budget');
- for(const html of [dashboardMarkup(snapshot),tvMarkup(slide,snapshot,2,3,false)]){
+ for(const html of [dashboardMarkup(snapshot)]){
   assert.match(html,/Total fabrication hours allocated<\/span><strong>320 h/);
-  assert.match(html,/Person-hours worked<\/span><strong>270 h/);
+  assert.match(html,/Panel fabrication hours<\/span><strong>270 h/);
   assert.match(html,/\$12,150/);
  }
  const legacy={...project,budget:{...project.budget}};delete legacy.budget.fabHoursAllocated;
@@ -73,4 +72,22 @@ test('short fabrication TV addresses share the schedule domain and keep staging 
  const staging='https://panelstock-reports-staging.matthewlakerdis.workers.dev';
  assert.equal(shortTvUrl(staging,'abc123'),staging+'/tv/fabrication/abc123');
  for(const code of [undefined,'','abc1234','../abc','<script>'])assert.throws(()=>shortTvUrl(staging,code));
+});
+
+test('worked CNC and fabrication hours become one editable panel fabrication total',()=>{
+ const settings={revision:2,projectIds:[project.id],budgets:{[project.id]:project.budget}};
+ const draft=editableSettings(settings);
+ assert.equal(draft.budgets[project.id].cncHours,0);assert.equal(draft.budgets[project.id].fabHours,270);
+ assert.equal(settings.budgets[project.id].cncHours,90);assert.equal(settings.budgets[project.id].fabHours,180);
+ assert.equal(calculateLabour(draft.budgets[project.id]).estimatedWages,12150);
+ assert.equal(editableSettings(draft).budgets[project.id].fabHours,270);
+});
+test('TV slides exclude labour even when given an administrator snapshot',()=>{
+ const snapshot={projects:[project],serverTime:'2026-11-30T01:00:00Z'};
+ assert.equal(slidesFor(snapshot).length,2);
+ for(const slide of [...slidesFor(snapshot),{project,kind:'budget'}]){
+  const html=tvMarkup(slide,snapshot,0,2,false);
+  assert.doesNotMatch(html,/Estimated wages|Labour budget|hourly wage|fabrication hours allocated|\$12,150/);
+ }
+ assert.match(dashboardMarkup(snapshot),/Labour budget · admin only/);
 });
