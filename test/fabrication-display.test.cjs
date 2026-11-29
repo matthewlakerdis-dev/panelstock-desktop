@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl}=require('../fabrication-display.js');
+const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl,shortTvUrl}=require('../fabrication-display.js');
 const project={id:'existing-project',name:'Existing <project>',budget:{scopeM2:100,labourBudget:24000,hourlyWage:45,cncHours:90,fabHours:180,fabHoursAllocated:320,cncDailyTarget:10,fabDailyTarget:8},metrics:{cncM2:80,fabricatedM2:60,cncTodayM2:5,fabricatedTodayM2:4,pendingSheets:2,completedSheets:20,unmeasuredCncSheets:0}};
 test('manual wage calculations distinguish missing values and budget overspend',()=>{
  assert.equal(calculateLabour(project.budget).estimatedWages,12150);
@@ -65,4 +65,12 @@ test('fabrication hours allocation is visible on dashboard and TV without changi
  }
  const legacy={...project,budget:{...project.budget}};delete legacy.budget.fabHoursAllocated;
  assert.match(dashboardMarkup({...snapshot,projects:[legacy]}),/Total fabrication hours allocated<\/span><strong>Not entered/);
+});
+
+test('short fabrication TV addresses share the schedule domain and keep staging isolated',()=>{
+ assert.equal(shortTvUrl('https://panelstock-reports.matthewlakerdis.workers.dev','ABC123'),'https://cnc.panelstockhq.com/tv/fabrication/abc123');
+ assert.equal(shortTvUrl('https://cnc.panelstockhq.com','abc123'),'https://cnc.panelstockhq.com/tv/fabrication/abc123');
+ const staging='https://panelstock-reports-staging.matthewlakerdis.workers.dev';
+ assert.equal(shortTvUrl(staging,'abc123'),staging+'/tv/fabrication/abc123');
+ for(const code of [undefined,'','abc1234','../abc','<script>'])assert.throws(()=>shortTvUrl(staging,code));
 });
