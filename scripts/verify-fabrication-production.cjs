@@ -8,7 +8,7 @@ async function verify(){
     const bytes=fs.readFileSync(path.join(__dirname,'..',file)),digest=createHash('sha256').update(bytes).digest('hex').slice(0,12);
     expected[file]=file+'?v='+digest;
     const response=await get(site+'/'+expected[file]);assert.ok(bytes.equals(Buffer.from(await response.arrayBuffer())),'Published asset differs: '+file);
-    if(file.endsWith('.js'))for(const marker of ['function dashboardMarkup','data-dashboard','TV slideshow preview · optional','Total fabrication hours allocated','fabHoursAllocated'])assert.ok(bytes.toString().includes(marker),'Missing live dashboard: '+marker);
+    if(file.endsWith('.js'))for(const marker of ['function dashboardMarkup','data-dashboard','TV slideshow preview · optional','Total fabrication hours allocated','fabHoursAllocated','function shortTvUrl','data-tv-link','Panel fabrication person-hours worked','Labour budget · admin only'])assert.ok(bytes.toString().includes(marker),'Missing live dashboard: '+marker);
   }
   const html=await(await get(site+'/?page=fabrication-tv&release='+expected['fabrication-display.js'].split('=')[1])).text();
   for(const marker of ['PANELSTOCK_FABRICATION_TV_ENABLED=true','function FabricationTvPage','key:"fabrication-tv",label:"Fabrication tracker"',...Object.values(expected)])assert.ok(html.includes(marker),'Missing live navigation or asset: '+marker);

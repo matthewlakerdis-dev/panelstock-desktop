@@ -17444,7 +17444,7 @@ return e("div",{className:"relative block text-xs font-medium text-slate-600"},e
     const root=useRef(null);
     useEffect(()=>{
       if(!root.current||PanelStock.username!==username)return;
-      const view=window.PanelStockFabricationDisplay.mount(root.current,{username,workerUrl:BAKED_WORKER_URL,currentUsername:()=>PanelStock.username,apiFetch:(url,options)=>PanelStock.apiFetch(url,options),confirm:options=>PanelStock.confirm(options)});
+      const view=window.PanelStockFabricationDisplay.mount(root.current,{username,workerUrl:BAKED_WORKER_URL,currentUsername:()=>PanelStock.username,apiFetch:(url,options)=>PanelStock.apiFetch(url,options),confirm:options=>PanelStock.confirm(options),showCopy:options=>PanelStock.showCopy(options)});
       return()=>view.destroy();
     },[username]);
     return (0,import_jsx_runtime.jsx)("div",{ref:root,children:"Loading fabrication tracker…"});
