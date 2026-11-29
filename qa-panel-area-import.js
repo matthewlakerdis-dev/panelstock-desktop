@@ -114,9 +114,9 @@
     }
     if(!canManage||!preview)return null;
     const button='rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700';
-    return h('section',{'aria-label':'Reset QA panel areas',className:'mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4'},
-      h('h3',{className:'text-base font-semibold text-slate-900'},'Reset panel m² across all orders'),
-      !open&&h('button',{type:'button',disabled:busy||working,className:button+' mt-3',onClick:review},'Review reset for all orders'),
+    return h('section',{'aria-label':'Reset QA panel areas',className:'ps-qa-area-reset'+(open?' is-expanded':'')},
+      h('div',{className:'ps-qa-area-reset-heading'},h('div',null,h('p',{className:'ps-qa-area-eyebrow'},'ADMIN TOOLS'),h('h3',null,'Reset panel m² across all orders'),h('p',null,'Review the affected panels before resetting recorded areas.')),
+        !open&&h('button',{type:'button',disabled:busy||working,className:button,onClick:review},'Review reset for all orders')),
       open&&h(React.Fragment,null,
         h('p',{className:'mt-2 text-sm text-slate-800'},`ALL ORDERS · ${preview.panelCount} panels · ${preview.knownAreaCount} with recorded m². Completed and awaiting QA panels are included.`),
         preview.statusCounts&&h('p',{className:'mt-2 text-sm text-slate-700'},Object.entries(preview.statusCounts).map(([status,count])=>`${status==='approved'?'Completed QA':status==='awaiting'?'Awaiting QA':status.replace(/_/g,' ')}: ${count}`).join(' · ')),
@@ -132,6 +132,7 @@
     const [rows,setRows]=React.useState([]),[fileName,setFileName]=React.useState(''),[scopeKey,setScopeKey]=React.useState(''),[preview,setPreview]=React.useState([]),[selected,setSelected]=React.useState({}),[busy,setBusy]=React.useState(false),[message,setMessage]=React.useState(''),[confirmed,setConfirmed]=React.useState(false);
     const [saveMessage,setSaveMessage]=React.useState('');
     const [matchChoices,setMatchChoices]=React.useState({});
+    const [uploadName,setUploadName]=React.useState(''),[uploadError,setUploadError]=React.useState('');
     const session=React.useRef({active:true,version:0,busy:false}),importId=React.useRef(null),payload=React.useRef(null);
     const reviewItems=React.useRef(items);
     React.useEffect(()=>{session.current.active=true;return()=>{session.current.active=false;++session.current.version;};},[]);
@@ -148,14 +149,14 @@
       setSelected(value=>({...value,[page]:false}));setConfirmed(false);setSaveMessage('');importId.current=null;payload.current=null;
     }
     function areasReset(result){
-      ++session.current.version;setRows([]);setFileName('');setScopeKey('');setPreview([]);setSelected({});setMatchChoices({});setConfirmed(false);setSaveMessage('');importId.current=null;payload.current=null;
+      ++session.current.version;setRows([]);setFileName('');setUploadName('');setUploadError('');setMessage('');setScopeKey('');setPreview([]);setSelected({});setMatchChoices({});setConfirmed(false);setSaveMessage('');importId.current=null;payload.current=null;
       onSaved(result);
     }
     async function chooseFile(event){
       const file=event.target.files?.[0];if(!file||session.current.busy)return;event.target.value='';
-      const version=++session.current.version;session.current.busy=true;setBusy(true);setMessage('Reading PDF…');setRows([]);setPreview([]);setFileName('');setMatchChoices({});setConfirmed(false);payload.current=null;importId.current=null;
+      const version=++session.current.version;session.current.busy=true;setBusy(true);setUploadName(file.name.slice(0,200));setUploadError('');setMessage('Reading PDF…');setRows([]);setPreview([]);setFileName('');setMatchChoices({});setConfirmed(false);payload.current=null;importId.current=null;
       try{const parsed=await extractPdf(file,base,value=>{if(session.current.active&&version===session.current.version)setMessage(value);});if(!session.current.active||version!==session.current.version)return;setRows(parsed);setFileName(file.name.slice(0,200));review(parsed);setMessage('Review the drawing-stated areas and their QA matches.');}
-      catch(error){if(session.current.active&&version===session.current.version)setMessage(error.message||'The PDF could not be read. Choose an unprotected PDF with readable text.');}
+      catch(error){if(session.current.active&&version===session.current.version){setUploadError(error.message||'The PDF could not be read. Choose an unprotected PDF with readable text.');setMessage('');}}
       finally{if(session.current.active&&version===session.current.version){session.current.busy=false;setBusy(false);}}
     }
     async function refreshMatches(){
@@ -192,13 +193,26 @@
         }),row.item&&h('button',{type:'button',className:button,disabled:busy,'aria-label':`Clear QA match for panel ${row.reference}`,onClick:()=>chooseCandidate(row.page,'')},'Clear selection')
       ));
     }
-    return h('section',{className:'mx-auto max-w-6xl px-4 py-5'},h('div',{className:'rounded-xl border border-slate-300 bg-white p-5'},
-      h('div',{className:'flex flex-wrap items-center justify-between gap-3'},h('h2',{className:'text-xl font-semibold text-slate-900'},'Import panel m² from PDF'),h('button',{type:'button',className:button,disabled:busy,onClick:onClose},'Back to QA Centre')),
-      h('p',{className:'mt-2 text-sm text-slate-600'},'Use the labelled m² from panel stickers. Choose the matching project and order, then review each panel. End plates without their own labelled area are excluded. QA results stay as recorded.'),
-      canManage&&h(ResetControls,{React,canManage,base,request,busy,onBusy:value=>{session.current.busy=value;setBusy(value);},onReset:areasReset}),
-      h('label',{className:'mt-4 block text-sm font-semibold text-slate-700'},'Target project / order',h('select',{value:scopeKey,disabled:busy,onChange:event=>{const value=event.target.value;setScopeKey(value);review(rows,value?{project:JSON.parse(value)[0],orderNumber:JSON.parse(value)[1]}:null);},className:'mt-1.5 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm'},h('option',{value:''},'Choose an order'),scopes.map(([value,order])=>h('option',{key:value,value},`${order.project} · Order ${order.orderNumber}`)))),
-      h('label',{className:'mt-4 block text-sm font-semibold text-slate-700'},'Panel stickers PDF',h('input',{type:'file',accept:'.pdf,application/pdf',disabled:busy,onChange:chooseFile,className:'mt-2 block w-full text-sm'})),
-      h('p',{role:'status',className:'mt-3 text-sm text-slate-700'},message),
+    const step=preview.length?2:rows.length||scope?1:0;
+    return h('section',{className:'ps-qa-area-import'},
+      h('header',{className:'ps-qa-area-heading'},h('div',null,h('p',{className:'ps-qa-area-eyebrow'},'QA CENTRE'),h('h2',null,'Import panel m² from PDF'),h('p',null,'Choose an order, upload panel stickers, then review the labelled areas.')),h('button',{type:'button',className:button,disabled:busy,onClick:onClose},'Back to QA Centre')),
+      h('ol',{className:'ps-qa-area-steps','aria-label':'Panel area import progress'},['Choose order','Upload PDF','Review & save'].map((title,index)=>h('li',{key:title,'aria-current':index===step?'step':undefined,className:index===step?'is-current':index<step?'is-complete':''},h('span',{'aria-hidden':true},index+1),title))),
+      h('div',{className:'ps-qa-area-grid'},
+        h('section',{className:'ps-qa-area-upload','aria-label':'Choose order and panel stickers'},
+          h('label',{className:'ps-qa-area-order'},'Target project / order',h('select',{'aria-label':'Target project / order',value:scopeKey,disabled:busy,onChange:event=>{const value=event.target.value;setScopeKey(value);review(rows,value?{project:JSON.parse(value)[0],orderNumber:JSON.parse(value)[1]}:null);},className:'mt-1.5 h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm'},h('option',{value:''},'Choose an order'),scopes.map(([value,order])=>h('option',{key:value,value},`${order.project} · Order ${order.orderNumber}`)))),
+          !scopes.length&&h('p',{className:'ps-qa-area-help'},'No panel orders are available in the QA queue.'),
+          h('h3',{className:'ps-qa-area-file-heading'},'Panel stickers PDF'),h('p',{className:'ps-qa-area-help'},'PDF with readable text · Up to 32 MB / 300 pages.'),
+          h('label',{className:'ps-qa-area-file'+(busy?' is-disabled':'')},
+            h('input',{type:'file',accept:'.pdf,application/pdf','aria-label':'Panel stickers PDF',disabled:busy,onChange:chooseFile}),
+            h('svg',{width:36,height:36,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,'aria-hidden':true},h('path',{d:'M14 2H5v20h14V7zM14 2v5h5M12 18v-7m-3 3 3-3 3 3'})),
+            h('span',{className:'ps-qa-area-filename'},h('strong',null,uploadName||fileName||'Choose a panel stickers PDF'),h('small',null,uploadName||fileName?'Choose another PDF to replace it.':'Browse files on your device.')),
+            h('span',{className:'ps-qa-area-file-button','aria-hidden':true},'Choose PDF')),
+          message&&h('p',{role:'status',className:'ps-qa-area-status'},message),
+          uploadError&&h('div',{role:'alert',className:'ps-qa-area-upload-error'},h('strong',null,'PDF could not be read'),h('p',null,uploadError))
+        ),
+        h('aside',{className:'ps-qa-area-guidance'},h('h3',null,'Before you import'),h('ul',null,h('li',null,'Use the labelled m² printed on each panel sticker.'),h('li',null,'Choose the matching project and order, then review each panel.'),h('li',null,'End plates without their own labelled area are excluded.'),h('li',null,'QA results stay as recorded.')),h('p',null,'Scanned PDFs and drawings without a labelled area need manual entry.'))
+      ),
+      h('section',{className:'ps-qa-area-review','aria-label':'Review panel areas'},
       !!rows.length&&h('p',{className:'mt-2 text-sm text-slate-600'},`${fileName} · ${rows.filter(row=>!row.error).length} labelled panels · ${rows.filter(row=>!row.error).reduce((sum,row)=>sum+row.areaM2,0).toFixed(3)} m² in PDF`),
       !!rows.length&&h('p',{className:'mt-2 text-xs text-slate-500'},'PDF drawing headers: '+Array.from(new Set(rows.filter(row=>!row.error).map(row=>`${row.project||'Project not labelled'} / ${row.order||'Order not labelled'}`))).join('; ')),
       !!preview.length&&h(React.Fragment,null,
@@ -209,8 +223,9 @@
         h('label',{className:'mt-3 flex items-start gap-2 text-sm text-slate-700'},h('input',{type:'checkbox',disabled:busy||!chosen.length,checked:confirmed,onChange:event=>{setConfirmed(event.target.checked);setSaveMessage('');}}),`Required: I confirm these drawings belong to ${scope?.project} · Order ${scope?.orderNumber}, and the printed m² is the fabrication area to record.`),
         h('p',{className:'mt-2 text-xs text-slate-500'},'Approved items use their existing QA completion date. Other items count when they pass QA. Fabrication remains separate from the cutting and gate total.'),
         h('button',{type:'button',disabled:busy,onClick:save,className:'mt-4 rounded-lg bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50'},busy?'Saving…':`Save ${chosen.length} panel areas`)
-      )
-    ));
+      )),
+      canManage&&h(ResetControls,{React,canManage,base,request,busy,onBusy:value=>{session.current.busy=value;setBusy(value);},onReset:areasReset})
+    );
   }
   const api={parsePage,matchRows,candidateState,candidateDetails,extractPdf,View,ResetControls};if(typeof module==='object'&&module.exports)module.exports=api;else root.PanelStockPanelAreaImport=api;
 })(typeof window==='object'?window:globalThis);
