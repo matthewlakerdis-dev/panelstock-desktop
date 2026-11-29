@@ -73,3 +73,14 @@ test('an error preparing the save request is visible and cannot leave Save stuck
  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'crypto');Object.defineProperty(globalThis,'crypto',{configurable:true,value:{}});
  try{const view=importViewFixture(()=>{throw Error('No request expected');});view.confirm();await view.save().props.onClick();assert.equal(view.calls.length,0);assert.equal(view.save().props.disabled,false);assert.match(view.text(view.nodes(view.render()).find(node=>node.props.role==='alert')),/secure save reference/);}finally{Object.defineProperty(globalThis,'crypto',descriptor);}
 });
+
+test('an unreadable upload clears stale review and loading text, shows an alert and allows another PDF',async()=>{
+ const view=importViewFixture(()=>{throw Error('No request expected');}),name='scanned-stickers.pdf';
+ const input=()=>view.nodes(view.render()).find(node=>node.tag==='input'&&node.props.type==='file');
+ await input().props.onChange({target:{files:[{name,size:12,arrayBuffer:async()=>new TextEncoder().encode('not a PDF').buffer}],value:name}});
+ const tree=view.render(),alert=view.nodes(tree).find(node=>node.props.role==='alert');
+ assert.match(view.text(alert),/PDF could not be read.*Choose a valid PDF file/);assert.match(view.text(tree),/scanned-stickers.pdf/);
+ assert.equal(view.nodes(tree).some(node=>node.props.role==='status'),false);assert.equal(view.states[0].length,0);assert.equal(view.states[3].length,0);assert.equal(input().props.disabled,false);assert.equal(view.calls.length,0);
+ await input().props.onChange({target:{files:[{name:'oversized.pdf',size:33*1024*1024}],value:'oversized.pdf'}});
+ assert.match(view.text(view.nodes(view.render()).find(node=>node.props.role==='alert')),/no larger than 32 MB/);assert.equal(input().props.disabled,false);assert.equal(view.calls.length,0);
+});
