@@ -19131,7 +19131,7 @@ e("div",{className:"ps-delivery-issue-actions"},e("button",{type:"button",classN
   }
 
   function qaQueueBucket(item) {
-    if(item.kind==="panel"&&item.status==="replaced"&&item.qaResolved===false)return "awaiting";
+    if(item.kind==="panel"&&item.status==="replaced"&&item.qaResolved===false)return item.replacementId?"recut":"awaiting";
     return ["approved","replaced"].includes(item.status)?"approved":item.status;
   }
   function qaOrderGroupKey(item) {
@@ -19223,13 +19223,6 @@ e("div",{className:"ps-delivery-issue-actions"},e("button",{type:"button",classN
   }
   function qaAttemptChecklistLabels(item,attempt,checklists) {
     return Object.fromEntries(Array.isArray(attempt.checklist)?attempt.checklist:(checklists?.[attempt.checklistKind||item.kind]||[]));
-  }
-  function qaReplacementCandidates(items,original) {
-    const normalized=value=>String(value||"").trim().replace(/\s+/g," ").toLowerCase(),failures=[...(original.history||[]),original.latest].filter(attempt=>attempt&&(["recut","rework"].includes(attempt.status)||Object.values(attempt.results||{}).includes("fail"))).map(attempt=>Date.parse(attempt.checkedAt)).filter(Number.isFinite),failedAt=Math.max(...failures);
-    return items.filter(item=>item.kind==="panel"&&!(item.qaStandaloneRequired===false||item.qaAssembly?.role==="cap")&&item.id!==original.id&&item.status==="approved"&&item.qaResolved!==false&&item.cutAt&&
-      normalized(item.project)===normalized(original.project)&&normalized(item.orderNumber)===normalized(original.orderNumber)&&normalized(item.reference)===normalized(original.reference)&&
-      (Number.isFinite(failedAt)&&Date.parse(item.cutAt)>failedAt)&&(!original.replacementId||original.replacementId===item.id)&&(!item.remakeOf||item.remakeOf===original.id)&&
-      !items.some(other=>other.id!==original.id&&other.replacementId===item.id));
   }
   function qaRequirementDetails(item) {
     const h=import_react.createElement,exemption=item.qaExemption,events=Array.isArray(item.qaExemptionHistory)?item.qaExemptionHistory:[];
@@ -19509,6 +19502,59 @@ e("div",{className:"ps-delivery-issue-actions"},e("button",{type:"button",classN
     return {results:Object.fromEntries(definitions.map(([key])=>[key,blank?"":item.latest?.results?.[key]||""])),notes:blank?"":item.latest?.notes||""};
   }
   function qaInspectionResetToken(item) {return item?.kind==="panel"?(item.qaReset?.id??null):null;}
+  function QaRecutSelection({item,username,isAdmin,choice,onChoice,onClose,onSaved}) {
+    const h=import_react.createElement;
+    const [candidates,setCandidates]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[requiresSameReference,setRequiresSameReference]=useState(false);
+    const eligible=isAdmin&&item.kind==="panel"&&item.qaStandaloneRequired!==false&&item.qaAssembly?.role!=="cap";
+    const session=useRef({active:true,version:0,controller:null,saving:false,owner:username,id:item.id});
+    const current=version=>session.current.active&&session.current.version===version&&session.current.id===item.id&&eligible&&(!("username" in PanelStock)||PanelStock.username===session.current.owner);
+    const cancel=()=>{const state=session.current;state.active=false;++state.version;state.controller?.abort();state.controller=null;};
+    const close=()=>{cancel();onClose();};
+    const load=async()=>{
+      const state=session.current;if(state.saving||!eligible)return;
+      state.controller?.abort();const version=++state.version,controller=new AbortController();state.controller=controller;
+      if(!current(version))return;setLoading(true);setError("");setCandidates([]);onChoice("");
+      try{
+        const {response,result}=await qaFetchJson(BAKED_WORKER_URL+"/qa/recut/candidates/"+encodeURIComponent(item.id),{},controller);
+        if(!current(version))return;
+        if(!response.ok)throw Error(result.error||"The remade panels could not be loaded.");
+        if(result.ok!==true||result.originalId!==item.id||!Array.isArray(result.candidates)||result.candidates.some(candidate=>!candidate||typeof candidate.id!=="string"||!candidate.id||typeof candidate.selectionToken!=="string"||!candidate.selectionToken||!["pending","completed"].includes(candidate.cncStatus)||!["awaiting_routing","awaiting","approved"].includes(candidate.qaStatus))||new Set(result.candidates.map(candidate=>candidate.id)).size!==result.candidates.length)throw Error("The remade panel list could not be verified. Refresh the panels and try again.");
+        setCandidates(result.candidates);setRequiresSameReference(result.requiresSameReference===true);
+      }catch(failure){if(current(version))setError(failure.message||"The remade panels could not be loaded. Please try again.");}
+      finally{if(state.controller===controller)state.controller=null;if(current(version))setLoading(false);}
+    };
+    useEffect(()=>{session.current.active=true;void load();return cancel;},[]);
+    const save=async separate=>{
+      const state=session.current,candidate=candidates.find(value=>value.id===choice);
+      if(state.saving||loading||!eligible||!current(state.version)||(!separate&&!candidate))return;
+      state.saving=true;setBusy(true);setError("");
+      const version=++state.version,controller=new AbortController();state.controller=controller;
+      const body={id:item.id,...(separate?{reason:"Recut completed and scheduled separately"}:{replacementId:candidate.id,reason:"Remade panel selected by administrator",selectionToken:candidate.selectionToken})};
+      try{
+        const {response,result}=await qaFetchJson(BAKED_WORKER_URL+"/qa/recut/resolve?view=queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},controller);
+        if(!current(version))return;
+        if(!response.ok)throw Error(result.error||"The remade panel could not be linked.");
+        if(result.ok!==true||result.item?.id!==item.id||(!separate&&result.item.replacementId!==candidate.id)||!Array.isArray(result.items))throw Error("The recut update could not be confirmed. Refresh QA Centre before trying again.");
+        onSaved(result,separate);
+      }catch(failure){if(current(version))setError(failure.message||"The recut could not be saved. Please try again.");}
+      finally{if(state.controller===controller)state.controller=null;state.saving=false;if(current(version))setBusy(false);}
+    };
+    const status=candidate=>candidate.cncStatus==="pending"?"In CNC · awaiting cut":candidate.qaStatus==="approved"?"QA approved":"Awaiting QA";
+    return h("div",{className:"mx-auto max-w-xl px-4 py-8"},h("form",{onSubmit:event=>{event.preventDefault();void save(false);},className:"rounded-xl border border-slate-300 bg-white p-6"},
+      h("h2",{className:"text-xl font-semibold text-slate-900"},"Mark as recut"),
+      h("p",{className:"mt-2 text-sm font-semibold text-slate-700"},`${item.project||"No project"} · Order ${item.orderNumber}`),
+      h("p",{className:"mt-2 text-sm text-slate-600"},`Failed panel ${item.reference} · Sheet ${item.sheetNumber}`),
+      h("p",{className:"mt-4 text-sm text-slate-600"},"Choose the remade panel from this order’s CNC or QA list. Dispatch follows its CNC completion and QA approval."),
+      requiresSameReference&&h("p",{className:"mt-3 text-sm text-slate-600"},"This panel has caps. Choose a remade panel with the same panel reference."),
+      !eligible?h("p",{role:"alert",className:"mt-4 text-sm text-red-700"},isAdmin?"Caps are inspected with their main panel.":"Admin access is required to mark a panel as recut."):loading?h("p",{role:"status",className:"mt-4 text-sm text-slate-500"},"Loading remade panels…"):h("label",{className:"mt-4 block text-sm font-semibold text-slate-700"},"Remade panel",h("select",{required:true,value:choice,onChange:event=>onChoice(event.target.value),disabled:busy,className:"mt-1.5 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"},h("option",{value:""},"Choose a remade panel"),candidates.map(candidate=>h("option",{key:candidate.id,value:candidate.id},`Sheet ${candidate.sheetNumber||"—"} · Panel ${candidate.reference||candidate.id} · ${status(candidate)}`)))),
+      eligible&&!loading&&!candidates.length&&!error&&h("p",{className:"mt-3 text-sm text-slate-600"},"No eligible remade panels are available for this order. Add the remade panel in CNC, then refresh this list."),
+      eligible&&h("button",{type:"button",disabled:busy||loading,onClick:()=>void load(),className:"mt-3 text-sm font-semibold text-cyan-800 disabled:opacity-50"},loading?"Refreshing…":"Refresh panels"),
+      error&&h("p",{role:"alert",className:"mt-3 text-sm text-red-700"},error),
+      h("div",{className:"mt-5 flex flex-wrap justify-end gap-3"},
+        h("button",{type:"button",onClick:close,className:"rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600"},"Cancel"),
+        eligible&&item.status==="recut"&&h("button",{type:"button",disabled:busy||loading||!!choice,onClick:()=>void save(true),className:"rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 disabled:opacity-50"},"Record separate recut"),
+        eligible&&h("button",{type:"submit",disabled:busy||loading||!candidates.some(candidate=>candidate.id===choice),className:"rounded-lg bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"},busy?"Saving…":"Mark as recut"))));
+  }
   function QaCenter({username,isAdmin,canManage,canDispatch,initialReport=null,onReportBack}) {
     const h=import_react.createElement,inputClass="mt-1.5 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm";
     const [items,setItems]=useState([]),[dispatches,setDispatches]=useState([]),[checklists,setChecklists]=useState({panel:[],metalwork:[],gate:[]}),[preQaCount,setPreQaCount]=useState(0),[qaSettings,setQaSettings]=useState({}),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[statusFilter,setStatusFilter]=useState("awaiting"),[kindFilter,setKindFilter]=useState("all"),[query,setQuery]=useState(""),[selected,setSelected]=useState(null),[results,setResults]=useState({}),[notes,setNotes]=useState(""),[photo,setPhoto]=useState(""),[overrideReason,setOverrideReason]=useState(""),[dispatchOrder,setDispatchOrder]=useState(null),[dispatchForm,setDispatchForm]=useState({lines:{},destination:"",transport:"",driver:"",notes:"",photo:"",overrideReason:""}),[resolving,setResolving]=useState(null),[report,setReport]=useState(initialReport),[collapsedGroups,setCollapsedGroups]=useState({}),[orderReport,setOrderReport]=useState(null),[reportingOrder,setReportingOrder]=useState(null),[replacementChoice,setReplacementChoice]=useState("");
@@ -19591,8 +19637,8 @@ e("div",{className:"ps-delivery-issue-actions"},e("button",{type:"button",classN
       }catch(error){if(current())setNotice(error.message);}
       finally{if(current()){session.saving=false;setSaving(false);}}
     };
-    const resolveRecut=async(item,replacementId="")=>{if((item.qaStandaloneRequired===false||item.qaAssembly?.role==="cap")){setNotice("Review the cap issue with its main panel assembly.");return;}setSaving(true);setNotice("");try{const response=await PanelStock.apiFetch(BAKED_WORKER_URL+"/qa/recut/resolve?view=queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:item.id,...(replacementId?{replacementId,reason:"Approved replacement selected in QA Centre"}:{reason:"Recut completed and scheduled separately"})})}),result=await response.json().catch(()=>({}));if(!response.ok)throw Error(result.error||"The recut could not be resolved.");applyView(result);setResolving(null);setReplacementChoice("");setNotice(replacementId?"Approved replacement linked. Refresh Dispatch to see the updated load.":"Separate recut recorded. An approved replacement is still required for dispatch.");}catch(error){setNotice(error.message);}finally{setSaving(false);}};
-    const openResolution=item=>{if((item.qaStandaloneRequired===false||item.qaAssembly?.role==="cap")){setNotice("Review the cap issue with its main panel assembly.");return;}setResolving(item);setReplacementChoice("");setNotice("");};
+    const recutSaved=(result,separate)=>{if(!photoSession.current.active||!isAdmin||("username" in PanelStock)&&PanelStock.username!==username)return;applyView(result);setResolving(null);setReplacementChoice("");setNotice(separate?"Separate recut recorded. Link its remade panel when it is available.":"Remade panel linked. Dispatch follows its CNC and QA progress.");};
+    const openResolution=item=>{if(!isAdmin)return;if((item.qaStandaloneRequired===false||item.qaAssembly?.role==="cap")){setNotice("Review the cap issue with its main panel assembly.");return;}setResolving(item);setReplacementChoice("");setNotice("");};
     const openPendingDelete=item=>{if(!saving&&(isAdmin||canManage)&&qaCanDeletePendingMetalwork(item,dispatches))setDeletingItem(item);};
     const pendingDeleted=result=>{applyView(result);setDeletingItem(null);setNotice("Pending QA item deleted.");};
     const openRequirements=(action="grant",panelId=null)=>setRequirements({action,panelId});
@@ -19645,11 +19691,11 @@ e("div",{className:"ps-delivery-issue-actions"},e("button",{type:"button",classN
           const replacement=items.find(candidate=>candidate.id===item.replacementId&&candidate.kind==="panel");
           if(replacement?.status==="awaiting")return h("button",{type:"button",onClick:()=>begin(replacement),disabled:saving,className:buttonClass},"Check replacement QA");
           if(!item.replacementId&&isAdmin)return h("button",{type:"button",onClick:()=>openResolution(item),disabled:saving,className:buttonClass},"Link replacement");
-          return h("span",{className:"text-xs text-slate-500"},replacement?.status==="recut"?"Replacement requires recut":"Awaiting approved replacement");
+          return h("span",{className:"text-xs text-slate-500"},item.replacementStatus==="awaiting_routing"||item.qaBlocker==="Replacement awaiting CNC"?"Remade panel in CNC":item.qaBlocker||(replacement?.status==="recut"?"Remade panel requires recut":"Awaiting remade panel QA"));
         }
         return h("span",{className:"text-xs text-slate-500"},"Replaced");
       }
-      if(item.status==="recut"&&item.kind==="panel"&&isAdmin)return h("button",{type:"button",onClick:()=>openResolution(item),disabled:saving,className:buttonClass},"Resolve recut");
+      if(item.status==="recut"&&item.kind==="panel"&&isAdmin)return h("button",{type:"button",onClick:()=>openResolution(item),disabled:saving,className:buttonClass},"Mark as recut");
       return h("button",{type:"button",onClick:()=>{if(item.status!=="recut"||item.kind==="metalwork")begin(item);},disabled:(item.status==="recut"&&item.kind==="panel")||(item.status==="approved"&&!canManage),className:buttonClass},item.status==="approved"?canManage?"Reopen":"Completed":item.status==="recut"?(item.kind==="panel"?"Awaiting recut":"Recheck"):"Open check");
     };
     const choosePhoto=async event=>{
@@ -19697,20 +19743,7 @@ e("div",{className:"ps-delivery-issue-actions"},e("button",{type:"button",classN
     if(requirements&&isAdmin)return h(QaPanelRequirements,{initialPanelId:requirements.panelId,initialAction:requirements.action,onClose:()=>setRequirements(null),onSaved:()=>{++loadVersion.current;setRequirements(null);void load();}});
     if(gateOverview)return h(QaGateOrderReport,{key:`${gateOverview.orderId}:${gateOverview.report?.generatedAt||"pending"}`,...gateOverview,onClose:closeGateOverview,onRetry:()=>generateGateReport(gateOverview.orderId)});
     if(orderReport)return h(QaOrderReport,{report:orderReport,owner:username,onClose:()=>setOrderReport(null)});
-    if(resolving){const candidates=qaReplacementCandidates(items,resolving);return h("div",{className:"mx-auto max-w-xl px-4 py-8"},
-      h("form",{onSubmit:event=>{event.preventDefault();if(replacementChoice)void resolveRecut(resolving,replacementChoice);},className:"rounded-xl border border-slate-300 bg-white p-6"},
-        h("p",{className:"text-xs font-semibold uppercase tracking-wide text-slate-400"},"Link approved replacement"),
-        h("h2",{className:"mt-1 text-xl font-semibold text-slate-900"},`${resolving.project} · Order ${resolving.orderNumber}`),
-        h("p",{className:"mt-2 text-sm text-slate-600"},`Sheet ${resolving.sheetNumber} · Panel ${resolving.reference}`),
-        h("p",{className:"mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900"},"The failed panel is retained for its inspection history. Dispatch needs its approved replacement; recording a separate recut does not approve the replacement."),
-        h("label",{className:"mt-4 block text-sm font-semibold text-slate-700"},"Approved replacement",h("select",{required:true,value:replacementChoice,onChange:event=>setReplacementChoice(event.target.value),disabled:saving,className:inputClass},h("option",{value:""},"Choose an approved replacement"),candidates.map(item=>h("option",{key:item.id,value:item.id},`Sheet ${item.sheetNumber} · Panel ${item.reference} · QA ${item.latest?.checkedBy||"approved"}`)))),
-        !candidates.length&&h("p",{className:"mt-3 text-sm text-slate-600"},"No approved replacement matches this project, order and panel reference. Complete the replacement's CNC and QA checks, then refresh."),
-        h("button",{type:"button",disabled:saving||loading,onClick:()=>load(),className:"mt-3 text-sm font-semibold text-cyan-800"},loading?"Refreshing…":"Refresh replacements"),
-        notice&&h("p",{role:"alert",className:"mt-3 text-sm text-red-700"},notice),
-        h("div",{className:"mt-5 flex flex-wrap justify-end gap-3"},
-          h("button",{type:"button",disabled:saving,onClick:()=>{setResolving(null);setReplacementChoice("");setNotice("");},className:"rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600"},"Cancel"),
-          resolving.status==="recut"&&h("button",{type:"button",disabled:saving||!!replacementChoice,onClick:()=>resolveRecut(resolving,""),className:"rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600"},"Record separate recut"),
-          h("button",{type:"submit",disabled:saving||!replacementChoice,className:"rounded-lg bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"},saving?"Saving…":"Link replacement"))));}
+    if(resolving)return h(QaRecutSelection,{key:resolving.id,item:resolving,username,isAdmin,choice:replacementChoice,onChoice:setReplacementChoice,onClose:()=>{setResolving(null);setReplacementChoice("");setNotice("");},onSaved:recutSaved});
     if(areaImportOpen)return h(window.PanelStockPanelAreaImport.View,{React:import_react,items,canManage:isAdmin||canManage,base:BAKED_WORKER_URL,request:async(url,options)=>{if(!(photoSession.current.active&&(!("username" in PanelStock)||PanelStock.username===username)))throw Error("Your QA session changed. Reopen QA Centre.");return qaFetchJson(url,options);},onClose:()=>setAreaImportOpen(false),onSaved:result=>{if(!(photoSession.current.active&&(!("username" in PanelStock)||PanelStock.username===username)))return;cancelQueue();++loadVersion.current;setLoading(false);setItems(values=>values.map(item=>{const saved=result.items.find(value=>value.id===item.id&&value.kind===item.kind);return saved?{...item,...saved}:item;}));setAreaImportOpen(false);setNotice(result.reset?`${result.reset.panelCount} panel m² values reset. Import stickers to record the areas.`:`${result.savedCount} panel areas saved. Fabrication uses each item’s QA completion date.`);}});
     if(panelAreaTarget)return h("div",{className:"mx-auto max-w-xl px-4 py-5"},h("form",{onSubmit:savePanelArea,className:"rounded-xl border border-slate-300 bg-white p-5"},h("h2",{className:"text-xl font-semibold text-slate-900"},"Panel m²"),h("p",{className:"mt-2 text-sm text-slate-600"},`${panelAreaTarget.project||"No project"} · Order ${panelAreaTarget.orderNumber} · Panel ${panelAreaTarget.reference}`),h("p",{className:"mt-2 text-xs text-slate-500"},panelAreaTarget.status==="approved"?"Fabrication will use this item’s existing QA approval date.":"This area counts toward fabrication when the item passes QA."),areaFields(true),notice&&h("p",{role:"alert",className:"mt-3 text-sm text-red-700"},notice),h("div",{className:"mt-5 flex justify-end gap-3"},h("button",{type:"button",disabled:panelAreaBusy,onClick:()=>{++panelAreaVersion.current;setPanelAreaTarget(null);setNotice("");},className:"rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600"},"Cancel"),h("button",{type:"submit",disabled:panelAreaBusy||!areaValue(),className:"rounded-lg bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"},panelAreaBusy?"Saving…":"Save panel area"))));
     if(report&&(report.qaStandaloneRequired===false||report.qaAssembly?.role==="cap"))return h("div",{className:"mx-auto max-w-4xl px-4 py-5"},h("button",{type:"button",onClick:onReportBack||(()=>setReport(null)),className:"mb-4 text-sm font-semibold text-cyan-800"},onReportBack?"Back to Reports":"← Back to QA Centre"),h("p",{role:"status",className:"text-sm text-slate-600"},"Open the main panel’s QA report for this record."));
