@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl}=require('../fabrication-display.js');
-const project={id:'existing-project',name:'Existing <project>',budget:{scopeM2:100,labourBudget:24000,hourlyWage:45,cncHours:90,fabHours:180,cncDailyTarget:10,fabDailyTarget:8},metrics:{cncM2:80,fabricatedM2:60,cncTodayM2:5,fabricatedTodayM2:4,pendingSheets:2,completedSheets:20,unmeasuredCncSheets:0}};
+const project={id:'existing-project',name:'Existing <project>',budget:{scopeM2:100,labourBudget:24000,hourlyWage:45,cncHours:90,fabHours:180,fabHoursAllocated:320,cncDailyTarget:10,fabDailyTarget:8},metrics:{cncM2:80,fabricatedM2:60,cncTodayM2:5,fabricatedTodayM2:4,pendingSheets:2,completedSheets:20,unmeasuredCncSheets:0}};
 test('manual wage calculations distinguish missing values and budget overspend',()=>{
  assert.equal(calculateLabour(project.budget).estimatedWages,12150);
  assert.equal(calculateLabour(project.budget).balance,11850);
@@ -53,4 +53,16 @@ test('dashboard empty, missing-input and stale states stay explicit',()=>{
  const html=dashboardMarkup(snapshot,true);
  for(const marker of ['Connection lost','last saved data','Scope not configured','Daily target not configured','Wage budget not configured','Enter a wage budget and hourly wage'])assert.ok(html.includes(marker),marker);
  assert.ok(!html.includes('$0'),'Missing wages are not presented as zero cost');
+});
+
+test('fabrication hours allocation is visible on dashboard and TV without changing hours worked or wage estimates',()=>{
+ const snapshot={projects:[project],serverTime:'2026-11-30T01:00:00Z'};
+ const slide=slidesFor(snapshot).find(slide=>slide.kind==='budget');
+ for(const html of [dashboardMarkup(snapshot),tvMarkup(slide,snapshot,2,3,false)]){
+  assert.match(html,/Total fabrication hours allocated<\/span><strong>320 h/);
+  assert.match(html,/Person-hours worked<\/span><strong>270 h/);
+  assert.match(html,/\$12,150/);
+ }
+ const legacy={...project,budget:{...project.budget}};delete legacy.budget.fabHoursAllocated;
+ assert.match(dashboardMarkup({...snapshot,projects:[legacy]}),/Total fabrication hours allocated<\/span><strong>Not entered/);
 });
