@@ -26,6 +26,7 @@ function harness({kind='qa',items=[],loads=[],fetcher,live=false}={}){
   return {render,states,refs,requests,win,doc,timers,unmount,context};
 }
 function counts(tree){const result={};for(const label of ['Awaiting QA','Recut required','Approved']){const card=nodes(tree).find(node=>node.tag==='button'&&node.children.some(child=>child?.tag==='span'&&text(child)===label));result[label]=Number(text(nodes(card).find(node=>node.tag==='strong')));}return result;}
+function recuts(tree){nodes(tree).find(node=>node.tag==='button'&&node.children.some(child=>child?.tag==='span'&&text(child)==='Recut required')).props.onClick();}
 function expand(tree){nodes(tree).find(node=>node.tag==='button'&&node.props?.['aria-expanded']===false)?.props.onClick();}
 function originalRow(tree){return nodes(tree).find(node=>node.tag==='article'&&node.props?.key==='original');}
 function linkAction(tree){return nodes(tree).find(node=>node.tag==='button'&&/link.*replacement/i.test(text(node)));}
@@ -55,7 +56,7 @@ test('replacement selection opens a scoped server-backed selector for the failed
 
 test('a linked replacement awaiting QA opens that replacement rather than the failed original',()=>{
   const replacement=panel('pending-replacement','A-99',{status:'awaiting',qaResolved:false,qaBlocker:'Awaiting QA',cutAt:'2026-10-27T00:00:00Z'}),original={...blocked(),replacementId:replacement.id},view=harness({items:[original,replacement]});
-  let tree=view.render();expand(tree);tree=view.render();const row=originalRow(tree),action=button(row,'Check replacement QA');assert.ok(action);action.props.onClick();tree=view.render();
+  let tree=view.render();recuts(tree);tree=view.render();expand(tree);tree=view.render();const row=originalRow(tree),action=button(row,'Check replacement QA');assert.ok(action);action.props.onClick();tree=view.render();
   assert.match(text(tree),/Sheet pending-replacement/);assert.doesNotMatch(text(tree),/Sheet original/);
 });
 
@@ -119,5 +120,12 @@ test('an uncut dispatch panel still shows routing as the next step even without 
 
 
 test('linked originals show the current downstream CNC blocker when an intermediate remake failed',()=>{
- const original={...blocked(),replacementId:'first-remake',replacementStatus:'awaiting_routing',qaBlocker:'Replacement awaiting CNC'},remake=panel('first-remake','A-99',{status:'recut',qaResolved:false,qaBlocker:'Recut required'}),view=harness({items:[original,remake]});let tree=view.render();expand(tree);tree=view.render();assert.match(text(originalRow(tree)),/Remade panel in CNC/);assert.doesNotMatch(text(originalRow(tree)),/Remade panel requires recut/);
+ const original={...blocked(),replacementId:'first-remake',replacementStatus:'awaiting_routing',qaBlocker:'Replacement awaiting CNC'},remake=panel('first-remake','A-99',{status:'recut',qaResolved:false,qaBlocker:'Recut required'}),view=harness({items:[original,remake]});let tree=view.render();recuts(tree);tree=view.render();expand(tree);tree=view.render();assert.match(text(originalRow(tree)),/Remade panel in CNC/);assert.doesNotMatch(text(originalRow(tree)),/Remade panel requires recut/);
+});
+
+
+test('a selected remade panel still in CNC keeps its failed original in Recut required until QA approval',()=>{
+ const original={...blocked(),replacementId:'selected-cnc',replacementReference:'REMADE-99',replacementStatus:'awaiting_routing',qaBlocker:'Replacement awaiting CNC'},before=JSON.stringify(original),view=harness({items:[original]});let tree=view.render();
+ assert.deepEqual(counts(tree),{'Awaiting QA':0,'Recut required':1,Approved:0});recuts(tree);tree=view.render();expand(tree);tree=view.render();assert.ok(originalRow(tree));assert.match(text(originalRow(tree)),/Remade panel in CNC/);assert.equal(JSON.stringify(original),before);
+ const resolved=harness({items:[{...original,qaResolved:true,qaBlocker:'',replacementStatus:'approved'}]});assert.deepEqual(counts(resolved.render()),{'Awaiting QA':0,'Recut required':0,Approved:1});
 });

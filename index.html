@@ -19131,7 +19131,7 @@ e("div",{className:"ps-delivery-issue-actions"},e("button",{type:"button",classN
   }
 
   function qaQueueBucket(item) {
-    if(item.kind==="panel"&&item.status==="replaced"&&item.qaResolved===false)return "awaiting";
+    if(item.kind==="panel"&&item.status==="replaced"&&item.qaResolved===false)return item.replacementId?"recut":"awaiting";
     return ["approved","replaced"].includes(item.status)?"approved":item.status;
   }
   function qaOrderGroupKey(item) {
