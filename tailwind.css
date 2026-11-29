@@ -2480,6 +2480,21 @@ video {
 .ps-cnc-source-file-button{display:grid;place-items:center;min-height:40px;padding:8px 12px;border:1px solid #c5d9e2;border-radius:7px;background:#fff;white-space:nowrap;font-size:12px;font-weight:600}
 .ps-cnc-source-project{margin-top:16px;padding-top:16px;border-top:1px solid #e2e8f0}
 @media(max-width:600px){.ps-cnc-source-card{padding:16px}.ps-cnc-source-file{grid-template-columns:28px minmax(0,1fr);gap:12px;padding:14px}.ps-cnc-source-file-button{grid-column:1/-1}.ps-cnc-source-project{margin-top:14px;padding-top:14px}}
+
+/* Manual CNC off-cut option, including the expanded dimensions. */
+.ps-entry .ps-cnc-offcut{min-width:0;border:1px solid #dbe3ec;border-radius:10px;background:#f8fafc;overflow:hidden}
+.ps-entry .ps-cnc-offcut.is-selected{border-color:#8bb6c4;background:#f3fafc}
+.ps-entry .ps-cnc-offcut-toggle{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 14px;cursor:pointer}
+.ps-entry .ps-cnc-offcut-toggle>input[type="checkbox"]{flex:none;width:20px;height:20px;margin:0;accent-color:#155e75;cursor:pointer}
+.ps-entry .ps-cnc-offcut-toggle>span{min-width:0}
+.ps-entry .ps-cnc-offcut-toggle strong{display:block;color:#1e293b;font-size:13px;font-weight:650;line-height:1.5}
+.ps-entry .ps-cnc-offcut-toggle small{display:block;margin-top:2px;color:#64748b;font-size:11px;line-height:1.6}
+.ps-entry .ps-cnc-offcut-toggle:hover{background:#edf5f8}
+.ps-entry .ps-cnc-offcut-toggle:focus-within{outline:2px solid #67b8ce;outline-offset:-3px;border-radius:9px}
+.ps-entry .ps-cnc-offcut-dimensions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;border-top:1px solid #d4e4ea}
+.ps-entry .ps-cnc-offcut-dimensions>label{font-size:11px;font-weight:600;line-height:1.5}
+.ps-entry .ps-cnc-offcut-dimensions>p{grid-column:1/-1;margin:0;color:#64748b;font-size:11px;line-height:1.6}
+@media(max-width:360px){.ps-entry .ps-cnc-offcut-dimensions{grid-template-columns:minmax(0,1fr)}}
 .backdrop\:bg-slate-900\/50::backdrop {
   background-color: rgb(15 23 42 / 0.5);
 }
