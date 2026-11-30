@@ -84,7 +84,7 @@ test('real PDF import does not cross order/project scope and duplicate draft mai
 
 test('real PDF import suppresses saved pending replacements only after a complete successful import plan',async()=>{
  const stock={id:'stock',sku:'SKU',qty:4,width:4000,height:1250,material:'Solid Aluminium',color:'Milled',thickness:3},existing=[saved()],raw=page({panelIds:[reference],panelArea:1,material:'Solid Aluminium 3 mm',finish:'Milled'}),f=fixture({pages:[raw],existing,variants:[stock]});await f.load();let editor=f.editors(f.pdf)[0];assert.equal(parent(editor.props.contextPanels).state,'unique');assert.equal(editor.props.contextPanels.some(row=>row.id==='saved-main'),false);
- f.input(f.pdf,'Panel area (m²)','');editor=f.editors(f.pdf)[0];assert.equal(parent(editor.props.contextPanels).state,'ambiguous');assert.ok(editor.props.contextPanels.some(row=>row.id==='saved-main'));assert.deepEqual(existing,[saved()]);f.close();
+ f.input(f.pdf,'CNC sheet panel area (m²)','');editor=f.editors(f.pdf)[0];assert.equal(parent(editor.props.contextPanels).state,'ambiguous');assert.ok(editor.props.contextPanels.some(row=>row.id==='saved-main'));assert.deepEqual(existing,[saved()]);f.close();
 });
 
 test('a later import-plan conflict cannot use earlier partial replacements to hide saved pending mains',async()=>{

@@ -130,3 +130,23 @@ test('the explicit paste panel adds several IDs without collapsing duplicate ent
 test('paste limits reject the entire attempted list while keeping the existing staged record untouched',()=>{
   const view=editor({maxParts:2});view.paste(1,'P-2 EP-T, P-3, P-4');assert.equal(view.changes.length,0);assert.equal(view.input(1).props.value,'P-2 EP-B');assert.match(view.text(),/at most 2 ID rows/);
 });
+
+test('area summaries count stable main identities once, exclude caps and keep missing or invalid areas explicit',()=>{
+  const rows=[{targetKey:'a:0',panelNumber:'A'},{targetKey:'cap:0',panelNumber:'A EP-L'},{targetKey:'b:0',panelNumber:'B'},{targetKey:'c:0',panelNumber:'C'},{targetKey:'a:0',panelNumber:'A'},{targetKey:'a:1',panelNumber:'A'}];
+  const values={'a:0':{area:{areaM2:2}},'cap:0':{area:{areaM2:999}},'b:0':{area:null},'c:0':{area:{areaM2:4},error:'Invalid value'},'a:1':{area:{areaM2:.5}}},before=JSON.stringify({rows,values});
+  assert.deepEqual(api.summarizeAreas(rows,values),{mainCount:4,capCount:1,enteredCount:2,missingCount:2,errorCount:1,areaM2:2.5});
+  assert.equal(JSON.stringify({rows,values}),before);assert.equal(api.summarizeAreas([{targetKey:'cap',panelNumber:'A EP-R'}],{}).areaM2,0);
+});
+test('table review groups shared cap warnings and routes main area edits through the original stable row key',()=>{
+  const edits=[],view=editor({layout:'table',value:'P-1, P-1 EP-L, P-1 EP-R',rowKeys:['main','left','right'],contextPanels:[],scope:{project:'College',orderNumber:'001'},areaValues:{main:{raw:'1.5',area:{areaM2:1.5}}},onAreaChange:(...args)=>edits.push(args)});
+  assert.equal(view.all().filter(n=>n.type==='table').length,1);const areas=()=>view.all().filter(n=>n.type==='input'&&n.props.type==='number');assert.equal(areas().length,1);assert.equal(areas()[0].props.value,'1.5');
+  const notices=view.all().find(n=>n.props.className==='ps-cnc-parts-notices');assert.equal(nodes(notices).filter(n=>n.type==='p').length,1);assert.match(view.text(),/no separate cap m²/);
+  areas()[0].props.onChange({target:{value:'2.222'}});assert.deepEqual(edits,[['main','2.222']]);assert.equal(view.changes.length,0);
+  view.all().find(n=>n.props['aria-label']==='Sheet 1 parts ID 1').props.onChange({target:{value:'RENAMED'}});view.flush();assert.equal(view.changes.at(-1).metadata.rowKeys[0],'main');assert.equal(areas()[0].props.value,'1.5');
+  view.all().find(n=>n.props['aria-label']==='Remove Sheet 1 parts ID 2').props.onClick();view.flush();assert.deepEqual(view.changes.at(-1).metadata.rowKeys,['main','right']);
+});
+test('disabled table review cannot change IDs or main areas and exposes no cap area field',()=>{
+  const areas=[],view=editor({layout:'table',disabled:true,value:'P-1, P-1 EP-B',rowKeys:['main','cap'],areaValues:{main:{raw:'2',area:{areaM2:2}}},onAreaChange:(...args)=>areas.push(args)});
+  const field=view.all().find(n=>n.type==='input'&&n.props.type==='number');assert.ok(field);field.props.onChange({target:{value:'9'}});view.change(0,'CHANGED');view.click('+ Add part');assert.equal(areas.length,0);assert.equal(view.changes.length,0);
+  assert.ok(view.all().filter(n=>['input','button','textarea'].includes(n.type)).every(n=>n.props.disabled));
+});

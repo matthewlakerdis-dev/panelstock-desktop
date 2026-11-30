@@ -140,7 +140,19 @@
     if(Number.isSafeInteger(options.maxCombinedLength)&&serialize(rows).length>options.maxCombinedLength)issues.push({code:'combined-length',severity:'error',message:'These IDs exceed the saved record limit of '+options.maxCombinedLength+' characters. Review the existing record without splitting its history.'});
     return {items,issues,errors:issues.filter(issue=>issue.severity==='error'),warnings:issues.filter(issue=>issue.severity==='warning'),valid:issues.every(issue=>issue.severity!=='error')};
   }
-  function Editor({React,value='',onChange,rowKeys=[],disabled=false,label='Parts',multiple=true,maxParts=500,maxLength=200,maxCombinedLength,contextPanels,scope,recordId,resetKey,onIssuesChange,inputClassName,areaValues,onAreaChange,onAreaReset}){
+  function summarizeAreas(rows,values={}){
+    const seen=new Set(),result={mainCount:0,capCount:0,enteredCount:0,missingCount:0,errorCount:0,areaM2:0};
+    for(const row of rows||[]){
+      if(!row||!row.targetKey||seen.has(row.targetKey))continue;seen.add(row.targetKey);
+      const kind=classify(row.panelNumber).kind;
+      if(kind==='cap'){result.capCount++;continue;}if(kind!=='main')continue;
+      result.mainCount++;const value=values[row.targetKey],area=value?.area?.areaM2;
+      if(value?.error)result.errorCount++;
+      if(!value?.error&&typeof area==='number'&&Number.isFinite(area)&&area>0){result.enteredCount++;result.areaM2+=area;}else result.missingCount++;
+    }
+    return result;
+  }
+  function Editor({React,value='',onChange,rowKeys=[],disabled=false,label='Parts',multiple=true,maxParts=500,maxLength=200,maxCombinedLength,contextPanels,scope,recordId,resetKey,onIssuesChange,inputClassName,areaValues,onAreaChange,onAreaReset,layout='cards'}){
     const h=React.createElement,identity=text(resetKey??recordId),options={multiple,maxParts,maxLength,maxCombinedLength,contextPanels,scope,recordId};
     const [rows,setRows]=React.useState(()=>partRows(value,rowKeys)),[bulk,setBulk]=React.useState(''),[entryError,setEntryError]=React.useState('');
     const rowsRef=React.useRef(rows),identityRef=React.useRef(identity),emitted=React.useRef(null),issuesCallback=React.useRef(onIssuesChange);
@@ -177,6 +189,33 @@
     }
     function pasted(event,key){const input=event.clipboardData?.getData('text/plain')||'';if(/[,\r\n]/.test(input)||controls.test(input)||input.length>maxLength){event.preventDefault();pasteValues(input,key);}}
     const staged=rows.filter(row=>text(row.value).trim()),capCount=analysis.items.filter(item=>item.kind==='cap').length;
+    if(layout==='table'){
+      const notices=new Map();
+      for(const item of analysis.items)for(const issue of item.issues.filter(issue=>issue.severity==='warning')){const key=JSON.stringify([item.parentReference,issue.code,issue.message]);if(!notices.has(key))notices.set(key,{parent:item.parentReference,message:issue.message});}
+      function areaCell(row,item){
+        if(typeof onAreaChange!=='function')return '—';
+        if(item.kind==='cap')return h('span',{className:'ps-cnc-area-included'},'Area included with '+item.parentReference+'; no separate cap m².');
+        if(item.kind!=='main'||row.expectedCap||item.issues.some(issue=>issue.severity==='error'))return h('span',{className:'ps-cnc-area-included'},'Review the full ID first.');
+        const area=areaValues?.[row.key];
+        return h('div',null,h('input',{type:'number',min:0.00000001,max:99999,step:'any',inputMode:'decimal',value:area?.raw??'',disabled,'aria-label':label+' panel m² '+item.reference,'aria-invalid':area?.error?'true':'false',placeholder:'Enter m²',className:'ps-cnc-part-area',onChange:event=>{if(!disabled)onAreaChange(row.key,event.target.value);}}),
+          area?.stickerM2!=null&&h('div',{className:'ps-cnc-area-source'},h('span',null,'Sticker: '+area.stickerM2+' m²'),typeof onAreaReset==='function'&&Number(area.raw)!==area.stickerM2&&h('button',{type:'button',disabled,onClick:()=>{if(!disabled)onAreaReset(row.key);}},'Use sticker m²')),
+          area?.error&&h('p',{role:'alert',className:'ps-cnc-part-error'},area.error));
+      }
+      return h('section',{'aria-label':label+' editor',className:'ps-cnc-parts-table'},
+        h('div',{className:'ps-cnc-parts-heading'},h('h3',null,label),h('span',null,staged.length+' ID'+(staged.length===1?'':'s')+' · '+capCount+' cap'+(capCount===1?'':'s'))),
+        typeof onAreaChange==='function'&&h('p',{className:'ps-cnc-parts-help'},'Enter m² for each main panel, including its caps. Cap area is counted with the main panel.'),
+        notices.size>0&&h('div',{role:'status',className:'ps-cnc-parts-notices'},Array.from(notices,([key,notice])=>h('p',{key},h('strong',null,notice.parent+': '),notice.message))),
+        h('table',{'aria-label':label+' review'},h('thead',null,h('tr',null,['Part ID','Type','Main panel','Panel m²',''].map((title,index)=>h('th',{key:index,scope:'col'},title||h('span',{className:'sr-only'},'Remove'))))),h('tbody',null,rows.map((row,index)=>{const item=analysis.items[index];return h('tr',{key:row.key},
+          h('td',{'data-label':'Part ID',className:'ps-cnc-part-id'},h('input',{type:'text',value:row.value,disabled,autoComplete:'off','aria-label':label+' ID '+(index+1),'aria-invalid':item.issues.some(issue=>issue.severity==='error')?'true':'false',placeholder:'Full panel ID',onChange:event=>edit(row.key,event.target.value),onPaste:event=>pasted(event,row.key)}),item.issues.filter(issue=>issue.severity==='error').map((issue,i)=>h('p',{key:i,role:'alert',className:'ps-cnc-part-error'},issue.message))),
+          h('td',{'data-label':'Type',className:'ps-cnc-part-type'},h('span',null,item.label)),
+          h('td',{'data-label':'Main panel',className:'ps-cnc-part-parent'},item.kind==='cap'?h('div',null,item.parentReference,item.parent?.state==='unique'&&h('small',null,'1 matching main panel'),item.parent?.state==='unverified'&&scope&&!completeScope(scope)&&h('small',null,'Select a project and order to check the main-panel link.')):'—'),
+          h('td',{'data-label':'Panel m²',className:'ps-cnc-part-area-cell'},areaCell(row,item)),
+          h('td',{className:'ps-cnc-part-remove'},(multiple||rows.length>1)&&h('button',{type:'button',disabled,onClick:()=>remove(row.key),'aria-label':'Remove '+label+' ID '+(index+1)},'Remove'))
+        );}))),
+        multiple&&h('div',{className:'ps-cnc-parts-actions'},h('button',{type:'button',disabled,onClick:add},'+ Add part'),h('details',null,h('summary',null,'Paste several IDs'),h('label',null,'IDs separated by commas or lines',h('textarea',{value:bulk,disabled,rows:3,'aria-label':'Paste '+label,onChange:event=>setBulk(event.target.value)})),h('button',{type:'button',disabled,onClick:()=>pasteValues(bulk)},'Add pasted IDs'))),
+        entryError&&h('p',{role:'alert',className:'ps-cnc-part-error'},entryError),analysis.issues.filter(issue=>issue.index===undefined).map((issue,index)=>h('p',{key:index,role:'alert',className:'ps-cnc-part-error'},issue.message))
+      );
+    }
     return h('section',{'aria-label':label+' editor',className:'space-y-3'},
       h('div',{className:'flex flex-wrap items-center justify-between gap-2'},h('h3',{className:'text-sm font-semibold text-slate-800'},label),h('span',{className:'text-xs text-slate-500'},staged.length+' ID'+(staged.length===1?'':'s')+(capCount?' · '+capCount+' cap'+(capCount===1?'':'s'):''))),
       recordId&&staged.length>1&&h('p',{className:'text-xs text-slate-500'},'These IDs share the same cutting and QA history.'),
@@ -194,6 +233,6 @@
       analysis.issues.filter(issue=>issue.index===undefined).map((issue,index)=>h('p',{key:issue.code+':'+index,role:'alert',className:'text-sm text-red-700'},issue.message))
     );
   }
-  const api={split,serialize,classify,reconcile,partRows,parentMatches,importParentContext,importAreaRows,importAreas,inspect,Editor};
+  const api={split,serialize,classify,reconcile,partRows,parentMatches,importParentContext,importAreaRows,importAreas,summarizeAreas,inspect,Editor};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.PanelStockCncPartRows=api;
 })(typeof window==='object'?window:globalThis);
