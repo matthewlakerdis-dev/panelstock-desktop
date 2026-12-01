@@ -109,11 +109,15 @@
     function choose(id,value){if(session.current.busy)return;setDecisions(previous=>({...previous,[id]:value}));setApproval(null);}
     function confirm(event){if(!event.target.checked){setApproval(null);return;}if(session.current.busy||waiting||!draft?.ready||draft.orderMismatch&&!orderConfirmed)return;setApproval({signature,owner:identity});}
     const button='rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700',targetName=target=>`Sheet ${target.sheetNumber} · ${target.panelNumber}`;
-    return h('section',{'aria-label':'Optional sticker m² import',className:'mt-4 rounded-xl border border-slate-300 bg-white p-4'},
-      h('h3',{className:'text-base font-semibold text-slate-900'},'Panel m² from stickers (optional)'),
-      h('p',{className:'mt-2 text-sm text-slate-600'},'Match the printed panel ID and m² to the main panel. Each printed total is recorded once, including any end plates. The project selected above is used.'),
-      h('label',{className:'mt-3 block text-sm font-semibold text-slate-700'},'Panel stickers PDF',h('input',{type:'file',accept:'.pdf,application/pdf','aria-label':'Panel stickers PDF',disabled:busy,onChange:chooseFile,className:'mt-2 block w-full text-sm'})),
-      fileName&&h('div',{className:'mt-2 flex flex-wrap items-center gap-3'},h('span',{className:'break-words text-sm text-slate-600'},fileName),h('button',{type:'button',disabled:busy,onClick:remove,className:button},'Remove sticker PDF')),
+    return h('section',{'aria-label':'Optional sticker m² import',className:'ps-cnc-source-card ps-cnc-sticker-card'},
+      h('div',{className:'ps-cnc-source-heading'},h('h3',null,'Panel m² from stickers'),h('span',{className:'ps-cnc-source-badge is-optional'},'Optional')),
+      h('p',{className:'ps-cnc-source-help'},'Match the printed panel ID and m² to the main panel. Each printed total is recorded once, including any end plates. The project selected above is used.'),
+      h('label',{className:'ps-cnc-source-file'+(busy?' is-disabled':'')},
+        h('input',{type:'file',accept:'.pdf,application/pdf','aria-label':'Panel stickers PDF',disabled:busy,onChange:chooseFile}),
+        h('svg',{width:28,height:28,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,'aria-hidden':true},h('path',{d:'M14 2H5v20h14V7zM14 2v5h5M12 18v-7m-3 3 3-3 3 3'})),
+        h('span',{className:'ps-cnc-source-filename'},h('strong',null,fileName||'Choose a panel stickers PDF'),h('small',null,fileName?'Choose another PDF to replace it.':'Add the sticker PDF for this order.')),
+        h('span',{className:'ps-cnc-source-file-button','aria-hidden':true},busy?'Reading…':'Choose PDF')),
+      fileName&&h('div',{className:'mt-3 flex justify-end'},h('button',{type:'button',disabled:busy,onClick:remove,className:button},'Remove sticker PDF')),
       message&&(!parsed||!waiting)&&h('p',{role:'status',className:'mt-2 text-sm text-slate-700'},message),error&&h('p',{role:'alert',className:'mt-2 text-sm text-red-700'},error),
       draft&&h(React.Fragment,null,
         h('p',{className:'mt-3 text-sm font-semibold text-slate-800'},`Target: ${scope.project||'Choose project'} · Order ${scope.orderNumber||'—'}`),
