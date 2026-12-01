@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..'),production='https://panelstock-reports.matthewlakerdis.workers.dev',staging='https://panelstock-reports-staging.matthewlakerdis.workers.dev';
-const helpers=['cnc-part-rows.js','cnc-main-panel-groups.js'];
+const helpers=['cnc-part-rows.js','cnc-main-panel-groups.js','cnc-sticker-areas.js'];
 const productionAssets=['schedule-auto-refresh.js','cnc-sticker-parser.js','cnc-sticker-review.js','cnc-sheet-stock-edit.js','cnc-order-qa-reset.js','cnc-order-id-reupload.js','qa-panel-area-import.js','qa-assembly-caps.js','schedule-move.js','schedule-resize.js','user-bulk-import.js','user-bulk-import.css','index.html','reports-page.js','org-chart.js','org-chart.css','purchase-requests.js','purchase-requests.css','offcut-labels.js','tab-workspace.js','excel-order-actions.js','excel-order-actions.css','tracker-tab-handoff.js','order-dispatch-reversal.js','site-order-bulk-dispatch.js','dispatch-workspace.js','order-lead-times.js','order-production-plan.js','order-materials.js','order-materials.css','order-dispatch-progress.js','active-orders-report.js','pull-refresh.js','workshop-stock.js','workshop-stock.css','panelstock-client.js','toolbox-launcher.js','tailwind.css','icon-192.png','lennox-logo.jpg','PanelStock_SOP.pdf','push-sw.js','CNAME'];
 const stagingAssets=['index.html','reports-page.js','org-chart.js','org-chart.css','user-bulk-import.js','user-bulk-import.css','tab-workspace.js','excel-order-actions.js','order-dispatch-reversal.js','site-order-bulk-dispatch.js','active-orders-report.js','purchase-requests.js','purchase-requests.css','offcut-labels.js','workshop-stock.js','workshop-stock.css','panelstock-client.js','tailwind.css','icon-192.png','PanelStock_SOP.pdf','push-sw.js','cad/automatic-pack.js','cad/pdf-pages.js','cad/pdf-lib.min.js','cad/pdf-lib.LICENSE.txt','cad/index.html','cad/cad.js','cad/manual-holes.js','cad/cad-projects.js','cad/sheet-planner.js','cad/cad.css','cad/visual-editor.js','cad/visual-editor.css','cad/editor-theme.css','cad/embedded.js','cad/pdf-selection.js','cad/pdf-selection.css','cad/outline-correction.js','cad/outline-correction.css','cad/measured-outline.js','cad/sketch-components.js'];
 function build(kind,suffix=''){
@@ -20,7 +20,7 @@ function build(kind,suffix=''){
   return {files,out,copied,written,cadVersions,read:file=>read(path.join(out,file),'utf8'),source:file=>read(path.join(root,file),'utf8'),has:file=>store.has(path.join(out,file))};
 }
 for(const kind of ['production','staging']){
-  test(kind+' builder copies both part helpers and content-versions their blocking scripts before the app',()=>{
+  test(kind+' builder copies part and sticker area helpers and content-versions their blocking scripts before the app',()=>{
     const built=build(kind,'one'),html=built.read('index.html'),appStart=html.indexOf('var __defProp =');assert.ok(appStart>0,'inline app bundle marker');
     for(const helper of helpers){
       assert.ok(built.files.includes(helper),helper+' is allowlisted');assert.ok(built.has(helper),helper+' is published');assert.equal(built.read(helper),built.source(helper),helper+' contents copied');
