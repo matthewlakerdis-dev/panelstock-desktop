@@ -125,3 +125,24 @@ test('sheet review keeps drawing notes and partial main-area totals visible in i
  let sheet=nodes(f.pdf.draw()).find(n=>n.props.className==='ps-cnc-sheet-review');assert.ok(sheet);assert.equal(sheet.props.open,true);const summary=nodes(sheet).find(n=>n.type==='summary');assert.match(text(summary),/Known panel area: 1\.111 m²/);assert.match(text(summary),/1 main panel area not entered/);assert.match(text(summary),/1 drawing notes/);assert.match(text(sheet),/Verify the printed order before scheduling/);
  const target={open:false};sheet.props.onToggle({target,currentTarget:target});await f.sync();sheet=nodes(f.pdf.draw()).find(n=>n.props.className==='ps-cnc-sheet-review');assert.equal(sheet.props.open,false);assert.match(text(nodes(sheet).find(n=>n.type==='summary')),/1\.111 m²/);assert.equal(Number(f.fields()[0].props.value),1.111);assert.equal(f.saves.length,0);f.close();
 });
+
+test('repeated physical panels retain full IDs, each receives sticker m² and reimport keeps copy identities',async()=>{
+ const detected=[{panelNumber:'C3F-1',copyNumber:1},{panelNumber:'BS-6',copyNumber:1},{panelNumber:'BS-6',copyNumber:2},{panelNumber:'C3F-2',copyNumber:1},{panelNumber:'BS-6',copyNumber:3}];
+ const pages=[pdfPage({panelIds:['C3F-1','BS-6','C3F-2'],panelInstances:detected,panelArea:1.92})];
+ const parsed={source,rows:[{page:1,labelId:'first',reference:'C3F-1',areaM2:.91,project,order:orderNumber,date:''},{page:2,labelId:'second',reference:'C3F-2',areaM2:.97,project,order:orderNumber,date:''},{page:3,labelId:'repeated',reference:'BS-6',quantity:3,areaM2:.02,project,order:orderNumber,date:''}]};
+ const f=fixture({pages,labels:parsed});await f.upload();await f.uploadStickers();
+ assert.equal(f.fields().length,5);assert.deepEqual(f.fields().map(field=>Number(field.props.value)),[.91,.02,.02,.97,.02]);
+ assert.match(text(f.pdf.draw()),/Fabrication total: 1.940 m² · CNC sheet panel area: 1.920 m²/);
+ assert.match(text(f.areaUi().draw()),/Copy 3/);await f.confirm();f.save();assert.equal(f.saves.length,1);
+ const rows=f.saves[0][0];assert.deepEqual(rows.map(row=>[row.panelNumber,row.copyNumber]),detected.map(row=>[row.panelNumber,row.copyNumber]));
+ assert.ok(rows.every(row=>row.totalPanelArea===1.92&&row.panelAreaScope==='sheet'));
+ assert.equal(Math.round(rows.reduce((sum,row)=>sum+row.fabricationArea.areaM2,0)*100),194);
+ const existing=rows.map((row,i)=>({...row,id:'saved-'+i,status:'pending'}));
+ const again=fixture({pages,labels:parsed,existing});await again.upload();assert.match(text(again.pdf.draw()),/5 existing pending panels will be updated · 0 new panels/);
+ assert.deepEqual(again.fields().map(field=>Number(field.props.value)),[.91,.02,.02,.97,.02]);
+ const legacy=existing.map(({copyNumber,...row})=>row).filter((row,i)=>[0,1,3].includes(i));const upgraded=fixture({pages,labels:parsed,existing:legacy});await upgraded.upload();assert.match(text(upgraded.pdf.draw()),/3 existing pending panels will be updated · 2 new panels/);
+ // Removing a detected copy does not renumber the remaining physical records.
+ f.changeArea(0,1,'.021');f.changeArea(0,4,'.023');await f.sync();const editor=f.areaUi();const remove=nodes(editor.draw()).find(n=>n.type==='button'&&n.props['aria-label']==='Remove Parts on sheet 1 ID 3');remove.props.onClick();await f.sync();
+ assert.deepEqual(f.fields().map(field=>Number(field.props.value)),[.91,.021,.97,.023]);
+ f.close();again.close();upgraded.close();
+});

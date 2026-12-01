@@ -150,3 +150,16 @@ test('disabled table review cannot change IDs or main areas and exposes no cap a
   const field=view.all().find(n=>n.type==='input'&&n.props.type==='number');assert.ok(field);field.props.onChange({target:{value:'9'}});view.change(0,'CHANGED');view.click('+ Add part');assert.equal(areas.length,0);assert.equal(view.changes.length,0);
   assert.ok(view.all().filter(n=>['input','button','textarea'].includes(n.type)).every(n=>n.props.disabled));
 });
+
+test('only explicit distinct physical copy numbers permit repeated IDs in an import',()=>{
+ const rows=[{key:'first',value:'BS-6'},{key:'second',value:'bs-6'}];
+ assert.equal(api.inspect(rows).valid,false);
+ assert.equal(api.inspect(rows,{copyNumbers:{first:1,second:2}}).valid,true);
+ for(const copyNumbers of [{first:1,second:1},{first:1},{first:1,second:0},{first:1,second:'2'}])assert.equal(api.inspect(rows,{copyNumbers}).valid,false);
+});
+
+test('blank detected pages remain manually editable and malformed physical copies fail visibly',()=>{
+ assert.deepEqual(api.detectInstances({panelInstances:[]}),[]);
+ assert.deepEqual(api.detectInstances({panelIds:['A-1']}),[{panelNumber:'A-1'}]);
+ for(const panelInstances of [null,{},[{panelNumber:'A-1',copyNumber:0}],[{panelNumber:'A-1',copyNumber:1},{panelNumber:'a-1',copyNumber:1}]])assert.throws(()=>api.detectInstances({panelInstances}));
+});
