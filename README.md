@@ -141,3 +141,18 @@ camera controls remain available with their previous permissions. PDFs follow th
 existing per-file/order limits and appended order-sheet/email flow; uploading does
 not edit order items or production progress. Deploy the companion Worker PDF-only
 permission and follow-up-email support before publishing this control.
+
+
+**Work → Panel Progress** opens a native page beside Gate Progress under existing
+View site orders access. Project, order/location, CNC sheet and panel rows share
+current drawing, production, QA, coating, dispatch and signed delivery progress.
+Expand/collapse, search and active/delivered filters retain their state during
+five-second background updates. Details show QA evidence only to QA users;
+Panel QA overview PDFs retain the existing administrator restriction. Order
+managers can update Drawn using the existing conflict-checked save. CNC, QA and
+Dispatch links use the normal application navigation and their existing permissions.
+
+The Worker serves the scoped client at `/panel-progress/client.js` and requires
+sign-in for `/panel-progress/orders`. This page introduces no separate production
+register. Release the companion Worker first; published checks verify the exact
+native page and available client without creating or changing production records.

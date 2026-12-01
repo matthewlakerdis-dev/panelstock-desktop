@@ -1,0 +1,7 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const expected=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),part=html=>html.slice(html.indexOf('  function PanelProgressPage('),html.indexOf('  function GateProgressPage(')).replace(/\r\n/g,'\n');
+(async()=>{for(let attempt=0;;attempt++){try{
+ const response=await fetch('https://web.panelstockhq.com/?panel-progress-release=20261202',{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});assert.equal(response.status,200);const html=await response.text();assert.equal(part(html),part(expected),'Published Panel Progress native page differs from this release');assert.ok(html.includes('key:"panel-progress",label:"Panel Progress",target:"panel-progress"'));
+ const asset=await fetch('https://panelstock-reports.matthewlakerdis.workers.dev/panel-progress/client.js',{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});assert.equal(asset.status,200);const script=await asset.text();assert.ok(script.includes('PanelStockPanelProgress')&&script.includes('/panel-progress/orders'));
+ console.log('Verified native Panel Progress page, navigation and its deployed API client without changing orders.');return;
+ }catch(error){if(attempt===11)throw error;await new Promise(resolve=>setTimeout(resolve,5000));}}})().catch(error=>{console.error(error.message);process.exitCode=1;});
