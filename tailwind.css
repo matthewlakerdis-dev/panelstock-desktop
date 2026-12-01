@@ -2527,7 +2527,7 @@ video {
 .ps-cnc-parts-notices p{margin:0;overflow-wrap:anywhere}
 .ps-cnc-parts-notices p+p{margin-top:6px}
 .ps-cnc-parts-table table{width:100%;table-layout:fixed;border-collapse:collapse}
-.ps-cnc-parts-table th{text-align:left;padding:0 8px 9px;color:#64748b;font-size:11px;font-weight:500}
+.ps-cnc-parts-table th{position:relative;text-align:left;padding:0 8px 9px;color:#64748b;font-size:11px;font-weight:500}
 .ps-cnc-parts-table th:first-child{width:34%;padding-left:0}
 .ps-cnc-parts-table th:nth-child(2){width:15%}
 .ps-cnc-parts-table th:nth-child(3){width:20%}
