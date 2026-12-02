@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl,shortTvUrl,editableSettings}=require('../fabrication-display.js');
+const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl,shortTvUrl,editableSettings,statisticsDay,statisticsDateLabel,createStatisticsReader}=require('../fabrication-display.js');
 const project={id:'existing-project',name:'Existing <project>',budget:{scopeM2:100,labourBudget:24000,hourlyWage:45,cncHours:90,fabHours:180,fabHoursAllocated:320,cncDailyTarget:10,fabDailyTarget:8},metrics:{cncM2:80,fabricatedM2:60,cncTodayM2:5,fabricatedTodayM2:4,pendingSheets:2,completedSheets:20,unmeasuredCncSheets:0}};
 test('manual wage calculations distinguish missing values and budget overspend',()=>{
  assert.equal(calculateLabour(project.budget).estimatedWages,12150);
@@ -90,4 +90,29 @@ test('TV slides exclude labour even when given an administrator snapshot',()=>{
   assert.doesNotMatch(html,/Estimated wages|Labour budget|hourly wage|fabrication hours allocated|\$12,150/);
  }
  assert.match(dashboardMarkup(snapshot),/Labour budget · admin only/);
+});
+
+test('selected-date output is labelled separately from current overview, targets and labour',()=>{
+ const snapshot={projects:[project],serverTime:'2026-11-30T01:00:00Z',statisticsDate:'2026-11-29'};
+ const html=dashboardMarkup(snapshot);
+ for(const marker of ['Output · 29 Nov 2026','Current project overview','Current labour budget · admin only','Current target 10 panel m²','CNC on selected date','Fabricated on selected date','Later corrections can change past daily totals','$12,150'])assert.ok(html.includes(marker),marker);
+ assert.equal(statisticsDay('2026-11-29T13:59:59Z'),'2026-11-29');assert.equal(statisticsDay('2026-11-29T14:00:00Z'),'2026-11-30');
+ assert.equal(statisticsDateLabel('2026-11-29'),'29 Nov 2026');
+ assert.match(dashboardMarkup({...snapshot,statisticsDate:'2026-11-30'}),/Today's output/);
+});
+test('statistics reads keep the preview live and ignore late or cancelled historical requests',async()=>{
+ const calls=[],pending=new Map(),live={revision:1,statisticsDate:'2026-11-30'};
+ const reader=createStatisticsReader((path,body)=>{calls.push({path,body});if(!body)return Promise.resolve(live);return new Promise(resolve=>pending.set(body.date,resolve));});
+ const first=reader.read('2026-11-28'),second=reader.read('2026-11-29');
+ pending.get('2026-11-29')({revision:1,statisticsDate:'2026-11-29'});const chosen=await second;
+ assert.equal(chosen.live,live);assert.equal(chosen.display.statisticsDate,'2026-11-29');
+ pending.get('2026-11-28')({revision:1,statisticsDate:'2026-11-28'});assert.equal(await first,null);
+ const cancelled=reader.read('2026-11-27');reader.cancel();pending.get('2026-11-27')({});assert.equal(await cancelled,null);
+ const today=await reader.read();assert.equal(today.date,'');assert.equal(today.display,live);
+ assert.deepEqual(calls.filter(call=>call.body).map(call=>call.path),Array(3).fill('/fabrication-display/history'));
+});
+test('statistics read failures propagate for the current date without changing configuration',async()=>{
+ const reader=createStatisticsReader(async(path,body)=>{if(body)throw Error('Date could not be loaded');return {revision:2};});
+ await assert.rejects(reader.read('2026-11-29'),/Date could not be loaded/);
+ const today=await reader.read();assert.equal(today.live.revision,2);
 });
