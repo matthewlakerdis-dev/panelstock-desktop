@@ -16298,7 +16298,8 @@ function compareCncOrders(a, b) {
     }) });
   }
   function CncOrderGroups({ panels, allPanels, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, onChangeProject, renderComponentLinks }) {
-    const [expanded, setExpanded] = useState(() => new Map()),[orderViews,setOrderViews]=useState(()=>new Map());
+    const [expanded, setExpanded] = useState(() => new Map()),[orderViews,setOrderViews]=useState(()=>new Map()),[actionOrders,setActionOrders]=useState(()=>new Map());
+    const setActionsOpen=(order,open)=>setActionOrders(previous=>{const next=new Map(previous);next.set(order,open);return next;});
     const setOrderView=(order,view)=>setOrderViews(previous=>{const next=new Map(previous);next.set(order,view);return next;});
     const groups = new Map();
     for (const panel of panels) {
@@ -16310,12 +16311,17 @@ function compareCncOrders(a, b) {
       const open = expanded.has(order) ? expanded.get(order) : Boolean(query.trim());
       const total = allPanels.filter((p) => p.orderNumber === order);
       const done = total.filter((p) => p.status === "completed").length;
+      const hasActions=!!(onChangeProject||onReuploadDrawings||renderComponentLinks||onPrintOffcutLabels||onRemoveScheduled),actionsOpen=actionOrders.get(order)===true,actionsId="cnc-order-actions-"+encodeURIComponent(JSON.stringify([total[0]?.jobReference||rows[0].jobReference||"",String(order)]));
+      const closeActions=event=>{setActionsOpen(order,false);event.currentTarget.closest("section")?.querySelector("[data-cnc-order-actions-trigger]")?.focus();};
       return h("section", { className: "overflow-hidden rounded-lg border border-cyan-100 bg-cyan-50/40", children: [
         h("div", {className:"flex flex-wrap items-center gap-2 bg-cyan-50 px-2 py-1.5",children:[
         h("button", { type: "button", "aria-expanded": open, onClick: () => setExpanded((previous) => { const next = new Map(previous); next.set(order, !open); return next; }), className: "flex min-h-11 w-full min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2 text-left hover:bg-cyan-100/60 sm:w-auto sm:flex-1", children: [
           h("span", { className: "min-w-0 break-words font-semibold text-sm text-slate-800", children: "Order " + order }),
           h("span", { className: "shrink-0 text-xs text-slate-500", children: (total.length - done) + " pending · " + done + "/" + total.length + " complete " + (open ? "▾" : "▸") })
         ] }),
+          hasActions && h("button",{type:"button","data-cnc-order-actions-trigger":"","aria-label":"Actions for order "+order,"aria-expanded":actionsOpen,"aria-controls":actionsId,onClick:()=>setActionsOpen(order,!actionsOpen),className:"ps-cnc-order-actions-trigger",children:["Actions",h("span",{"aria-hidden":true,children:actionsOpen?"▴":"▾"})]})
+        ]}),
+        hasActions && h("div",{id:actionsId,hidden:!actionsOpen,className:"ps-cnc-order-actions-panel",role:"group","aria-label":"Actions for order "+order,onKeyDown:event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeActions(event);}},onClickCapture:event=>{const button=event.target.closest?.("button");if(button&&!button.disabled&&event.currentTarget.contains(button))closeActions(event);},children:[
           onChangeProject && h("button",{type:"button","aria-label":"Change project for order "+order,onClick:()=>onChangeProject({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),className:"shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-cyan-800",children:"Change project"}),
           onReuploadDrawings && h("button",{type:"button","aria-label":"Re-upload CNC drawings for order "+order,onClick:()=>onReuploadDrawings({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),className:"shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-cyan-800",children:"Re-upload CNC drawings"}),
           renderComponentLinks && renderComponentLinks({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),
