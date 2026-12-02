@@ -1,0 +1,9 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync('index.html','utf8'),source=html.slice(html.indexOf('  function PanelProgressPage('),html.indexOf('  function GateProgressPage('));
+test('Panel Progress is available beside Gate Progress under existing order-view permission',()=>{
+ assert.match(html,/\['panel-progress','site.orders.view'\]/);assert.match(html,/key:"panel-progress",label:"Panel Progress",target:"panel-progress"/);assert.match(html,/tab === "panel-progress" && can\("site.orders.view"\)/);assert.doesNotMatch(source,/sessionStorage|localStorage|\/login|iframe/);assert.match(source,/currentUsername:\(\)=>PanelStock.username/);
+});
+test('Panel Progress mounts the current account and destroys or ignores late account/navigation results',async()=>{
+ const effects=[],mounts=[],root={};let destroyed=0;const context={useRef:()=>({current:root}),useState:()=>['',()=>{}],useEffect:fn=>effects.push(fn),BAKED_WORKER_URL:'https://worker.example',URLSearchParams,location:{search:'?page=panel-progress&panelOrder=order-id'},PanelStock:{username:'viewer',apiFetch:async()=>{}},window:{PanelStockPanelProgress:{mount:(host,options)=>{mounts.push({host,options});return {destroy:()=>destroyed++};}}},PageHeading:()=>{},ClipboardList:()=>{},import_jsx_runtime:{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})}};
+ vm.runInNewContext(source+';globalThis.Page=PanelProgressPage;',context);context.Page({username:'viewer'});const stop=effects[0]();await Promise.resolve();assert.equal(mounts.length,1);assert.equal(mounts[0].host,root);assert.equal(mounts[0].options.orderId,'order-id');stop();assert.equal(destroyed,1);mounts.length=0;context.PanelStock.username='other';context.Page({username:'viewer'});effects[1]();await Promise.resolve();assert.equal(mounts.length,0);
+});
