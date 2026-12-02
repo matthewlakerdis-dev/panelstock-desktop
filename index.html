@@ -16268,11 +16268,11 @@ function compareCncOrders(a, b) {
     };
     return h("button",{type:"button",disabled:busy||protectedWork,"aria-label":label+" "+(scope.kind==="order"?scope.orderNumber:scope.sheetNumber),title:protectedWork?"Completed work is protected; delete individual pending sheets instead.":label,onClick:remove,className:"inline-flex shrink-0 items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50",children:[h(Trash2,{size:16}),label]});
   }
-  function CncOffcutPrintButton({ panels, onPrint, scope }) {
+  function CncOffcutPrintButton({ panels, onPrint, scope, menu=false }) {
     let count = null;
     try { const service = globalThis.PanelStockOffcutLabels; if (typeof service?.countForCnc === "function") count = service.countForCnc(panels); } catch (_) {}
     const target = scope.kind === "sheet" ? "sheet " + scope.sheetNumber + " in order " + scope.orderNumber : "order " + scope.orderNumber;
-    return import_jsx_runtime.jsx("button", { type: "button", disabled: count === 0, "aria-label": "Print offcut labels for " + target, title: count === 0 ? "No retained offcuts recorded for this " + scope.kind : "Print all retained offcuts for this " + scope.kind, onClick: (event) => { event?.stopPropagation?.(); onPrint(panels); }, className: "shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50", children: "Print offcut labels" + (count > 0 ? " (" + count + ")" : "") });
+    return import_jsx_runtime.jsx("button", { type: "button", disabled: count === 0, "aria-label": "Print offcut labels for " + target, title: count === 0 ? "No retained offcuts recorded for this " + scope.kind : "Print all retained offcuts for this " + scope.kind, onClick: (event) => { event?.stopPropagation?.(); onPrint(panels); }, className: "shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50", children: menu ? [import_jsx_runtime.jsx("span",{children:"Print offcut labels"}),count!==null&&import_jsx_runtime.jsx("span",{className:"ps-cnc-order-actions-count",children:count})] : "Print offcut labels" + (count > 0 ? " (" + count + ")" : "") });
   }
   function CncJobGroups({ panels, allPanels, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, onChangeProject, renderComponentLinks }) {
     const [expanded, setExpanded] = useState(() => new Map());
@@ -16296,6 +16296,49 @@ function compareCncOrders(a, b) {
         h("div", { hidden: !open, children: h(CncOrderGroups, { panels: rows, allPanels: total, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, onChangeProject, renderComponentLinks }) })
       ] }, job);
     }) });
+  }
+  function cncOrderActionsPopover(panel,onClose) {
+    const states=cncOrderActionsPopover.states||(cncOrderActionsPopover.states=new WeakMap());
+    let state=states.get(panel);
+    if(!state){
+      const trigger=panel.closest("section")?.querySelector("[data-cnc-order-actions-trigger]");
+      if(!trigger)return;
+      state={token:0,onClose,closing:false};states.set(panel,state);
+      let native=typeof panel.showPopover==="function";
+      if(native)panel.setAttribute("popover","auto");
+      const isOpen=()=>panel.isConnected&&!panel.hidden;
+      const close=(focus=false)=>{if(!isOpen()||state.closing)return;state.closing=true;state.onClose();if(focus)trigger.focus({preventScroll:true});};
+      const position=()=>{
+        const view=window.visualViewport,rect=trigger.getBoundingClientRect(),gap=6,pad=12;
+        const left=(view?.offsetLeft||0)+pad,top=(view?.offsetTop||0)+pad,right=(view?.offsetLeft||0)+(view?.width||innerWidth)-pad,bottom=(view?.offsetTop||0)+(view?.height||innerHeight)-pad;
+        const width=Math.min(300,right-left);panel.style.width=width+"px";panel.style.maxHeight=Math.max(48,bottom-top)+"px";
+        const height=panel.getBoundingClientRect().height,below=bottom-rect.bottom-gap,above=rect.top-top-gap,up=height>below&&above>below;
+        panel.style.maxHeight=Math.max(48,up?above:below)+"px";
+        const actual=panel.getBoundingClientRect().height;
+        panel.style.left=Math.max(left,Math.min(rect.right-width,right-width))+"px";
+        panel.style.top=Math.max(top,Math.min(up?rect.top-gap-actual:rect.bottom+gap,bottom-actual))+"px";
+      };
+      state.sync=()=>{
+        if(!isOpen()){watch(false);if(native&&panel.matches(":popover-open"))panel.hidePopover();return;}
+        watch(true);state.closing=false;
+        if(native&&!panel.matches(":popover-open"))try{panel.showPopover();}catch{native=false;panel.removeAttribute("popover");}
+        position();
+      };
+      const outside=event=>{if(!panel.contains(event.target)&&!trigger.contains(event.target))close();};
+      const key=event=>{if(event.key==="Escape"&&isOpen()){event.preventDefault();event.stopPropagation();close(true);}};
+      const scroll=event=>{if(!(event.target?.nodeType&&panel.contains(event.target)))close();};
+      const resize=()=>close();
+      const toggle=event=>{if(event.newState==="closed")close(panel.contains(document.activeElement));};
+      const observer=new MutationObserver(state.sync);observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
+      let watching=false;
+      const watch=enabled=>{if(watching===enabled)return;watching=enabled;const method=enabled?"addEventListener":"removeEventListener";document[method]("pointerdown",outside,true);document[method]("keydown",key,true);document[method]("scroll",scroll,true);window[method]("resize",resize);window.visualViewport?.[method]?.("resize",resize);window.visualViewport?.[method]?.("scroll",resize);};
+      panel.addEventListener("toggle",toggle);
+      state.dispose=()=>{observer.disconnect();watch(false);panel.removeEventListener("toggle",toggle);if(native&&panel.matches(":popover-open"))panel.hidePopover();states.delete(panel);};
+    }
+    state.onClose=onClose;const token=++state.token;state.sync();
+    // React can replace an inline ref during a harmless parent refresh. Reuse
+    // the same popover so that focused options are not closed and reopened.
+    return ()=>queueMicrotask(()=>{if(states.get(panel)===state&&state.token===token)state.dispose();});
   }
   function CncOrderGroups({ panels, allPanels, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, onChangeProject, renderComponentLinks }) {
     const [expanded, setExpanded] = useState(() => new Map()),[orderViews,setOrderViews]=useState(()=>new Map()),[actionOrders,setActionOrders]=useState(()=>new Map());
@@ -16321,12 +16364,15 @@ function compareCncOrders(a, b) {
         ] }),
           hasActions && h("button",{type:"button","data-cnc-order-actions-trigger":"","aria-label":"Actions for order "+order,"aria-expanded":actionsOpen,"aria-controls":actionsId,onClick:()=>setActionsOpen(order,!actionsOpen),className:"ps-cnc-order-actions-trigger",children:["Actions",h("span",{"aria-hidden":true,children:actionsOpen?"▴":"▾"})]})
         ]}),
-        hasActions && h("div",{id:actionsId,hidden:!actionsOpen,className:"ps-cnc-order-actions-panel",role:"group","aria-label":"Actions for order "+order,onKeyDown:event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeActions(event);}},onClickCapture:event=>{const button=event.target.closest?.("button");if(button&&!button.disabled&&event.currentTarget.contains(button))closeActions(event);},children:[
+        hasActions && h("div",{id:actionsId,hidden:!actionsOpen,ref:element=>element?cncOrderActionsPopover(element,()=>setActionsOpen(order,false)):undefined,className:"ps-cnc-order-actions-panel",role:"group","aria-label":"Actions for order "+order,onKeyDown:event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeActions(event);}},onClickCapture:event=>{const button=event.target.closest?.("button");if(button&&!button.disabled&&event.currentTarget.contains(button))closeActions(event);},children:[
+          h("div",{className:"ps-cnc-order-actions-heading",children:[h("strong",{children:"Order actions"}),h("span",{title:"Order "+order,children:"Order "+order})]}),
           onChangeProject && h("button",{type:"button","aria-label":"Change project for order "+order,onClick:()=>onChangeProject({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),className:"shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-cyan-800",children:"Change project"}),
           onReuploadDrawings && h("button",{type:"button","aria-label":"Re-upload CNC drawings for order "+order,onClick:()=>onReuploadDrawings({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),className:"shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-cyan-800",children:"Re-upload CNC drawings"}),
           renderComponentLinks && renderComponentLinks({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),
-          onPrintOffcutLabels && h(CncOffcutPrintButton,{panels:total,onPrint:onPrintOffcutLabels,scope:{kind:"order",orderNumber:order}}),
-          onRemoveScheduled && h(CncDeleteGroupButton,{panels:total,allPanels,scope:{kind:"order",jobReference:rows[0].jobReference||"",orderNumber:order},onRemove:onRemoveScheduled})
+          onPrintOffcutLabels && h(CncOffcutPrintButton,{menu:true,panels:total,onPrint:onPrintOffcutLabels,scope:{kind:"order",orderNumber:order}}),
+          onRemoveScheduled && h("div",{className:"ps-cnc-order-actions-divider",role:"separator"}),
+          onRemoveScheduled && h(CncDeleteGroupButton,{panels:total,allPanels,scope:{kind:"order",jobReference:rows[0].jobReference||"",orderNumber:order},onRemove:onRemoveScheduled}),
+          onRemoveScheduled&&total.some(panel=>panel.status!=="pending")&&h("p",{className:"ps-cnc-order-actions-protected",children:"Completed work is protected."})
         ]}),
         open && h("div",{className:"p-2 space-y-3",children:[
           h("div",{role:"group","aria-label":"Order "+order+" display",className:"flex flex-wrap gap-2",children:[

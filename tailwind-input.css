@@ -504,15 +504,32 @@
 @media(pointer:coarse){.ps-cnc-parts-table input,.ps-cnc-parts-table textarea{font-size:16px;min-height:44px}.ps-cnc-parts-table button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.ps-cnc-sheet-chevron{transition:none}}
 
-/* Order tools stay behind one disclosure without overlaying sheet controls. */
-.ps-cnc-order-actions-trigger{display:inline-flex;align-items:center;justify-content:center;gap:10px;flex-shrink:0;min-height:44px;padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#155e75;font-size:13px;font-weight:600}
+/* Compact order tools in a viewport-bounded popover. */
+.ps-cnc-order-actions-trigger{display:inline-flex;align-items:center;justify-content:center;gap:10px;flex-shrink:0;min-height:40px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#155e75;font-size:13px;font-weight:600}
 .ps-cnc-order-actions-trigger:hover,.ps-cnc-order-actions-trigger[aria-expanded=true]{border-color:#a5c9d5;background:#f0f9fc}
 .ps-cnc-order-actions-trigger:focus-visible{outline:3px solid #0891b2;outline-offset:2px}
-.ps-cnc-order-actions-panel{display:flex;flex-direction:column;gap:2px;width:min(360px,calc(100% - 24px));margin:8px 12px 12px auto;padding:6px;border:1px solid #dbe3ec;border-radius:10px;background:#fff;box-shadow:0 3px 12px #0f172a0a}
+.ps-cnc-order-actions-panel{position:fixed;inset:auto;z-index:1000;display:flex;flex-direction:column;gap:2px;width:300px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:6px;border:1px solid #dbe3ec;border-radius:10px;background:#fff;box-shadow:0 8px 28px #0f172a1c,0 2px 6px #0f172a08;scrollbar-width:thin}
 .ps-cnc-order-actions-panel[hidden]{display:none}
-.ps-cnc-order-actions-panel[role=group]>button{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;width:100%;padding:10px 12px;border:0;border-radius:6px;background:transparent;text-align:left;font-size:13px;line-height:1.4}
-.ps-cnc-order-actions-panel[role=group]>button:hover{background:#f1f5f9}
+@supports selector(:popover-open){.ps-cnc-order-actions-panel[popover]:not(:popover-open){display:none}}
+.ps-cnc-order-actions-panel::backdrop{background:transparent}
+.ps-cnc-order-actions-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px 10px;margin-bottom:2px;border-bottom:1px solid #edf1f5;color:#64748b;font-size:11px;line-height:1.4}
+.ps-cnc-order-actions-heading strong{font-weight:600}
+.ps-cnc-order-actions-heading>span{max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#64748b}
+.ps-cnc-order-actions-panel[role=group]>button{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:38px;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;text-align:left;font-size:13px;font-weight:500;line-height:1.4;color:#334155}
+.ps-cnc-order-actions-panel[role=group]>button:hover{background:#f1f6f9;color:#155e75}
 .ps-cnc-order-actions-panel[role=group]>button:disabled{cursor:not-allowed}
 .ps-cnc-order-actions-panel[role=group]>button:focus-visible{outline:2px solid #0891b2;outline-offset:-2px}
-.ps-cnc-order-actions-panel[role=group]>button:last-child.text-red-600{margin-top:4px;border-top:1px solid #e2e8f0;border-top-left-radius:0;border-top-right-radius:0}
-@media(max-width:640px){.ps-cnc-order-actions-trigger{margin-left:auto}.ps-cnc-order-actions-panel{width:calc(100% - 16px);margin:6px 8px 8px}}
+.ps-cnc-order-actions-panel[role=group]>button[aria-label^="Delete order"]{color:#dc2626}
+.ps-cnc-order-actions-panel[role=group]>button>svg{display:none}
+.ps-cnc-order-actions-count{flex:none;min-width:24px;margin-left:auto;padding:2px 7px;border-radius:5px;background:#e8f3f7;color:#155e75;text-align:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.ps-cnc-order-actions-protected{margin:0;padding:0 10px 6px 36px;color:#64748b;font-size:11px;line-height:1.5}
+@media(max-width:640px){.ps-cnc-order-actions-trigger{margin-left:auto}}
+@media(pointer:coarse){.ps-cnc-order-actions-trigger,.ps-cnc-order-actions-panel[role=group]>button{min-height:44px}}
+.ps-cnc-order-actions-panel[role=group]>button{--ps-cnc-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10%2013a5%205%200%200%200%207%20.1l3-3a5%205%200%200%200-7-7l-1.7%201.7%20M14%2011a5%205%200%200%200-7-.1l-3%203a5%205%200%200%200%207%207l1.7-1.7%22%2F%3E%3C%2Fsvg%3E")}
+.ps-cnc-order-actions-panel[role=group]>button[aria-label^="Change project"]{--ps-cnc-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%207V5a2%202%200%200%201%202-2h5l2%202h7a2%202%200%200%201%202%202v3%20M3%207h18l-2%2013H5L3%207%20M10%2014h7m-3-3%203%203-3%203%22%2F%3E%3C%2Fsvg%3E")}
+.ps-cnc-order-actions-panel[role=group]>button[aria-label^="Re-upload CNC drawings"]{--ps-cnc-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2016v4h16v-4%20M12%2016V3%20M7%208l5-5%205%205%22%2F%3E%3C%2Fsvg%3E")}
+.ps-cnc-order-actions-panel[role=group]>button[aria-label^="Print offcut labels"]{--ps-cnc-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%209V3h12v6%20M6%2017H3v-8h18v8h-3%20M6%2014h12v7H6v-7%20M17%2011h1%22%2F%3E%3C%2Fsvg%3E")}
+.ps-cnc-order-actions-panel[role=group]>button[aria-label^="Delete order"]{--ps-cnc-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%206h18%20M9%206V3h6v3%20M5%206l1%2015h12l1-15%20M10%2010v7%20M14%2010v7%22%2F%3E%3C%2Fsvg%3E")}
+.ps-cnc-order-actions-panel[role=group]>button::before{content:"";display:block;flex:none;width:16px;height:16px;background:currentColor;-webkit-mask:var(--ps-cnc-action-icon) center/contain no-repeat;mask:var(--ps-cnc-action-icon) center/contain no-repeat}
+
+.ps-cnc-order-actions-divider{height:1px;flex:none;margin:4px 6px;background:#e2e8f0}
