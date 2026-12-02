@@ -503,3 +503,16 @@
 @media(max-width:500px){.ps-cnc-sheet-summary{padding:12px}.ps-cnc-sheet-body{padding:0 12px 12px}.ps-cnc-sheet-area{max-width:none}.ps-cnc-sheet-area strong{font-size:12px}.ps-cnc-sheet-extras>summary small{display:block;margin:4px 0 0 18px}.ps-cnc-stock-symbol{display:none}.ps-cnc-stock-action{font-size:11px}.ps-cnc-import-totals>div{text-align:left}.ps-cnc-sheet-fields{gap:12px}.ps-cnc-sheet-fields>div:first-child{grid-column:1/-1}}
 @media(pointer:coarse){.ps-cnc-parts-table input,.ps-cnc-parts-table textarea{font-size:16px;min-height:44px}.ps-cnc-parts-table button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.ps-cnc-sheet-chevron{transition:none}}
+
+/* Order tools stay behind one disclosure without overlaying sheet controls. */
+.ps-cnc-order-actions-trigger{display:inline-flex;align-items:center;justify-content:center;gap:10px;flex-shrink:0;min-height:44px;padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#155e75;font-size:13px;font-weight:600}
+.ps-cnc-order-actions-trigger:hover,.ps-cnc-order-actions-trigger[aria-expanded=true]{border-color:#a5c9d5;background:#f0f9fc}
+.ps-cnc-order-actions-trigger:focus-visible{outline:3px solid #0891b2;outline-offset:2px}
+.ps-cnc-order-actions-panel{display:flex;flex-direction:column;gap:2px;width:min(360px,calc(100% - 24px));margin:8px 12px 12px auto;padding:6px;border:1px solid #dbe3ec;border-radius:10px;background:#fff;box-shadow:0 3px 12px #0f172a0a}
+.ps-cnc-order-actions-panel[hidden]{display:none}
+.ps-cnc-order-actions-panel[role=group]>button{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;width:100%;padding:10px 12px;border:0;border-radius:6px;background:transparent;text-align:left;font-size:13px;line-height:1.4}
+.ps-cnc-order-actions-panel[role=group]>button:hover{background:#f1f5f9}
+.ps-cnc-order-actions-panel[role=group]>button:disabled{cursor:not-allowed}
+.ps-cnc-order-actions-panel[role=group]>button:focus-visible{outline:2px solid #0891b2;outline-offset:-2px}
+.ps-cnc-order-actions-panel[role=group]>button:last-child.text-red-600{margin-top:4px;border-top:1px solid #e2e8f0;border-top-left-radius:0;border-top-right-radius:0}
+@media(max-width:640px){.ps-cnc-order-actions-trigger{margin-left:auto}.ps-cnc-order-actions-panel{width:calc(100% - 16px);margin:6px 8px 8px}}
