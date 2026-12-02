@@ -8,3 +8,5 @@
 .ps-order-bulk-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:4px;scroll-padding-block:12px}
 .ps-order-bulk-dispatch footer{flex-shrink:0;margin-top:0;padding-top:16px;border-top:1px solid #e2e8f0;background:#fff}
 @media(max-width:640px){.ps-order-bulk-backdrop{padding:12px}.ps-order-bulk-dispatch{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding:16px}}
+
+.ps-order-bulk-history{padding:12px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;color:#155e75}
