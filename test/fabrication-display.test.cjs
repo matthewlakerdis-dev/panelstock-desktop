@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl,shortTvUrl,editableSettings,statisticsDay,statisticsDateLabel,createStatisticsReader}=require('../fabrication-display.js');
+const {calculateLabour,slidesFor,tvMarkup,dashboardMarkup,tvPageUrl,tvDataUrl,shortTvUrl,editableSettings,statisticsDay,statisticsDateLabel,statisticsContextMarkup,createStatisticsReader}=require('../fabrication-display.js');
 const project={id:'existing-project',name:'Existing <project>',budget:{scopeM2:100,labourBudget:24000,hourlyWage:45,cncHours:90,fabHours:180,fabHoursAllocated:320,cncDailyTarget:10,fabDailyTarget:8},metrics:{cncM2:80,fabricatedM2:60,cncTodayM2:5,fabricatedTodayM2:4,pendingSheets:2,completedSheets:20,unmeasuredCncSheets:0}};
 test('manual wage calculations distinguish missing values and budget overspend',()=>{
  assert.equal(calculateLabour(project.budget).estimatedWages,12150);
@@ -95,7 +95,7 @@ test('TV slides exclude labour even when given an administrator snapshot',()=>{
 test('selected-date output is labelled separately from current overview, targets and labour',()=>{
  const snapshot={projects:[project],serverTime:'2026-11-30T01:00:00Z',statisticsDate:'2026-11-29'};
  const html=dashboardMarkup(snapshot);
- for(const marker of ['Output · 29 Nov 2026','Current project overview','Current labour budget · admin only','Current target 10 panel m²','CNC on selected date','Fabricated on selected date','Later corrections can change past daily totals','$12,150'])assert.ok(html.includes(marker),marker);
+ for(const marker of ['Output · 29 Nov 2026','Current project overview','Current labour budget · admin only','Current target 10 panel m²','CNC on selected date','Fabricated on selected date','$12,150'])assert.ok(html.includes(marker),marker);
  assert.equal(statisticsDay('2026-11-29T13:59:59Z'),'2026-11-29');assert.equal(statisticsDay('2026-11-29T14:00:00Z'),'2026-11-30');
  assert.equal(statisticsDateLabel('2026-11-29'),'29 Nov 2026');
  assert.match(dashboardMarkup({...snapshot,statisticsDate:'2026-11-30'}),/Today's output/);
@@ -115,4 +115,16 @@ test('statistics read failures propagate for the current date without changing c
  const reader=createStatisticsReader(async(path,body)=>{if(body)throw Error('Date could not be loaded');return {revision:2};});
  await assert.rejects(reader.read('2026-11-29'),/Date could not be loaded/);
  const today=await reader.read();assert.equal(today.live.revision,2);
+});
+
+
+test('statistics context distinguishes the requested day from retained results until loading finishes',()=>{
+ const snapshot={serverTime:'2026-12-02T01:00:00Z',statisticsDate:'2026-12-01'};
+ const pending=statisticsContextMarkup(snapshot,'2026-12-02');
+ assert.match(pending,/Loading 2 Dec 2026/);assert.match(pending,/Showing 1 Dec 2026 until ready/);
+ assert.match(pending,/Project totals, targets and labour stay current/);
+ assert.match(pending,/Later corrections can change past daily totals/);
+ const loaded=statisticsContextMarkup({...snapshot,statisticsDate:'2026-12-02'});
+ assert.match(loaded,/Daily output · 2 Dec 2026/);assert.doesNotMatch(loaded,/Loading|until ready|Later corrections/);
+ assert.match(statisticsContextMarkup(snapshot),/Daily output · 1 Dec 2026/);
 });
