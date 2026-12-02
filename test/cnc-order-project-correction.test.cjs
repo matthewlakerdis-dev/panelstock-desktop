@@ -25,6 +25,11 @@ test('duplicate submissions and late account replies cannot apply a stale dialog
 test('successful save response must retain the previewed panel record IDs',async()=>{
  const f=fixture();await f.init();f.edit('targetProjectId',target.id);await f.submit();f.setRequest(async()=>({ok:true,summary:{scope,target,panelIds:['wrong-panel']},revision:8}));await f.submit();assert.equal(f.closed(),0);assert.ok(f.button('Retry correction'));
 });
+test('preview explains that shipped load history and legacy dispatches are retained before the admin confirms',async()=>{
+ const f=fixture();await f.init();f.edit('targetProjectId',target.id);f.edit('reason','Corrected from before the new system');
+ f.setRequest(async()=>({ok:true,plan:{...plan,deliveryHistory:{loads:[{id:'original-load',status:'dispatched_to_site',deliveries:2,archivedPanels:0}],legacyDispatches:1}}}));await f.submit();
+ assert.ok(f.button('Move order'));assert.ok(f.all().some(node=>node.children.includes('Delivery history retained')));assert.ok(f.all().some(node=>node.children.includes('Load 1 · Dispatched to site · 2 delivery legs')));assert.ok(f.all().some(node=>node.children.includes('1 earlier dispatch record will remain unchanged.')));assert.equal(f.closed(),0);
+});
 const wrapperStart=html.indexOf('    async function correctCncOrderProjectRequest('),wrapperEnd=html.indexOf('    async function correctCncPanelIdRequest(',wrapperStart),wrapper=html.slice(wrapperStart,wrapperEnd);
 test('the native request waits for queued edits and verifies a fresh tracker before showing success',async()=>{
  const writes=[],events=[],payload={action:'save',scope,targetProjectId:target.id},savedPanel={id:panel.id,jobReference:target.name,projectId:target.id,orderNumber:'101'},context={isAdmin:true,BAKED_WORKER_URL:'https://synthetic.example',PanelStock:{username:'admin',outbox:{flush:async()=>events.push('flushed'),pending:()=>false},apiFetch:async(url,options)=>{events.push('requested');assert.equal(url,'https://synthetic.example/cnc/order-project');return Response.json({ok:true,summary:{scope,target,panelIds:[panel.id]},revision:8});},snapshot:async()=>({revision:8,cncPanels:[savedPanel],transactions:[{id:'move'}]})},setCncPanels:rows=>writes.push(['panels',rows]),setTransactions:rows=>writes.push(['transactions',rows]),showToast:message=>events.push(message)};
