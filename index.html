@@ -14431,6 +14431,25 @@ ${xrefStart}
       if(PanelStock.username!==owner)throw Error("Your account changed. Reopen QA Centre.");
       return result;
     }
+    async function correctCncOrderProjectRequest(payload) {
+      if(!isAdmin)throw Error("Only administrators can change a CNC order's project");
+      const owner=PanelStock.username;await PanelStock.outbox?.flush?.(owner);
+      if(PanelStock.username!==owner)throw Error("Your account changed. Reopen the tracker.");
+      if(PanelStock.outbox?.pending?.())throw Error("Sync your saved changes before changing the order project.");
+      const response=await PanelStock.apiFetch(BAKED_WORKER_URL+"/cnc/order-project",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}),result=await response.json().catch(()=>({}));
+      if(PanelStock.username!==owner)throw Error("Your account changed. Reopen the tracker.");
+      if(!response.ok){const error=Error(result.error||"The order project could not be changed.");error.status=response.status;throw error;}
+      if(payload.action==="save"){
+        if(result.ok!==true||result.summary?.target?.id!==payload.targetProjectId||result.summary?.scope?.project!==payload.scope.project||String(result.summary?.scope?.orderNumber)!==String(payload.scope.orderNumber)||!Array.isArray(result.summary?.panelIds)||!result.summary.panelIds.length||new Set(result.summary.panelIds).size!==result.summary.panelIds.length||!Number.isSafeInteger(result.revision))throw Error("The correction response could not be verified. Retry the same correction.");
+        let data=null;try{data=await PanelStock.snapshot();}catch{}
+        if(PanelStock.username!==owner)throw Error("Your account changed. Reopen the tracker.");
+        if(!data||!Number.isSafeInteger(data.revision)||data.revision<result.revision||!Array.isArray(data.cncPanels))throw Error("The correction was saved, but the tracker could not be refreshed. Retry to verify the same correction.");
+        const valid=result.summary.panelIds.every(id=>{const rows=data.cncPanels.filter(row=>row.id===id);return rows.length===1&&rows[0].projectId===result.summary.target.id&&rows[0].jobReference===result.summary.target.name&&String(rows[0].orderNumber)===String(payload.scope.orderNumber);});
+        if(!valid){const error=Error("The order changed after this correction. Refresh and review its latest project.");if(data.revision>result.revision){setCncPanels(data.cncPanels);setTransactions(data.transactions||[]);error.status=409;}throw error;}
+        setCncPanels(data.cncPanels);setTransactions(data.transactions||[]);showToast(result.idempotent?"This project correction was already saved. Latest tracker loaded.":"CNC order moved to "+result.summary.target.name);
+      }
+      return result;
+    }
     async function correctCncPanelIdRequest(payload) {
       if(!isAdmin)throw Error("Only administrators can correct cut panel IDs");
       const owner=PanelStock.username;
@@ -15022,6 +15041,7 @@ ${xrefStart}
               onCompletePanel: completeCncPanel,
               onUndoCut: isAdmin ? undoCncCutRequest : null,
               onCorrectPanelId: isAdmin ? correctCncPanelIdRequest : null,
+              onChangeOrderProject: isAdmin ? correctCncOrderProjectRequest : null,
               onReuploadOrderIds: isAdmin ? reuploadCncOrderIdsRequest : null,
               onResetOrderQa: isAdmin ? resetCncOrderQaRequest : null,
               onCompleteSheet: completeCncSheet,
@@ -16254,7 +16274,7 @@ function compareCncOrders(a, b) {
     const target = scope.kind === "sheet" ? "sheet " + scope.sheetNumber + " in order " + scope.orderNumber : "order " + scope.orderNumber;
     return import_jsx_runtime.jsx("button", { type: "button", disabled: count === 0, "aria-label": "Print offcut labels for " + target, title: count === 0 ? "No retained offcuts recorded for this " + scope.kind : "Print all retained offcuts for this " + scope.kind, onClick: (event) => { event?.stopPropagation?.(); onPrint(panels); }, className: "shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50", children: "Print offcut labels" + (count > 0 ? " (" + count + ")" : "") });
   }
-  function CncJobGroups({ panels, allPanels, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, renderComponentLinks }) {
+  function CncJobGroups({ panels, allPanels, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, onChangeProject, renderComponentLinks }) {
     const [expanded, setExpanded] = useState(() => new Map());
     const groups = new Map();
     const jobKey = panel => normalizeCncInput(panel).jobReference;
@@ -16273,11 +16293,11 @@ function compareCncOrders(a, b) {
           h("span", { className: "min-w-0 break-words font-semibold text-sm text-slate-800", children: job || "No job reference" }),
           h("span", { className: "text-xs text-slate-500", children: (total.length - done) + " pending · " + done + "/" + total.length + " complete " + (open ? "▾" : "▸") })
         ] }),
-        h("div", { hidden: !open, children: h(CncOrderGroups, { panels: rows, allPanels: total, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, renderComponentLinks }) })
+        h("div", { hidden: !open, children: h(CncOrderGroups, { panels: rows, allPanels: total, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, onChangeProject, renderComponentLinks }) })
       ] }, job);
     }) });
   }
-  function CncOrderGroups({ panels, allPanels, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, renderComponentLinks }) {
+  function CncOrderGroups({ panels, allPanels, query, renderGroup, onCompleteSheet, onRemoveScheduled, onPrintOffcutLabels, onReuploadDrawings, onResetQa, onChangeProject, renderComponentLinks }) {
     const [expanded, setExpanded] = useState(() => new Map()),[orderViews,setOrderViews]=useState(()=>new Map());
     const setOrderView=(order,view)=>setOrderViews(previous=>{const next=new Map(previous);next.set(order,view);return next;});
     const groups = new Map();
@@ -16296,6 +16316,7 @@ function compareCncOrders(a, b) {
           h("span", { className: "min-w-0 break-words font-semibold text-sm text-slate-800", children: "Order " + order }),
           h("span", { className: "shrink-0 text-xs text-slate-500", children: (total.length - done) + " pending · " + done + "/" + total.length + " complete " + (open ? "▾" : "▸") })
         ] }),
+          onChangeProject && h("button",{type:"button","aria-label":"Change project for order "+order,onClick:()=>onChangeProject({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),className:"shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-cyan-800",children:"Change project"}),
           onReuploadDrawings && h("button",{type:"button","aria-label":"Re-upload CNC drawings for order "+order,onClick:()=>onReuploadDrawings({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),className:"shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-cyan-800",children:"Re-upload CNC drawings"}),
           renderComponentLinks && renderComponentLinks({project:total[0]?.jobReference||rows[0].jobReference||"",orderNumber:String(order)}),
           onPrintOffcutLabels && h(CncOffcutPrintButton,{panels:total,onPrint:onPrintOffcutLabels,scope:{kind:"order",orderNumber:order}}),
@@ -16842,6 +16863,40 @@ function compareCncOrders(a, b) {
       ])
     );
   }
+  function CncOrderProjectCorrectionDialog({scope,request,onClose}){
+    const h=import_react.createElement,[draft,setDraft]=useState({targetProjectId:"",reason:"",plan:null,error:"",uncertain:false}),[projects,setProjects]=useState(null),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[busy,setBusy]=useState(false),lock=useRef(false),alive=useRef(true),owner=useRef(PanelStock.username),form=useRef(null),mutation=useRef(crypto.randomUUID());
+    useEffect(()=>{alive.current=true;const trigger=document.activeElement;form.current?.focus({preventScroll:true});return()=>{alive.current=false;if(trigger?.isConnected)trigger.focus({preventScroll:true});};},[]);
+    useEffect(()=>{let cancelled=false;setLoading(true);(async()=>{try{
+      const response=await PanelStock.apiFetch(BAKED_WORKER_URL+"/projects"),result=await response.json();
+      if(!response.ok||!Array.isArray(result.projects))throw Error("Projects could not be loaded.");
+      if(!cancelled&&owner.current===PanelStock.username){setProjects(result.projects.filter(project=>project.active!==false));setDraft(current=>({...current,error:""}));}
+    }catch(error){if(!cancelled&&owner.current===PanelStock.username)setDraft(current=>({...current,error:"Projects could not be loaded. Retry before changing the order."}));}finally{if(!cancelled&&owner.current===PanelStock.username)setLoading(false);}})();return()=>{cancelled=true;};},[retry]);
+    useEffect(()=>{if(projects)form.current?.querySelector("select")?.focus({preventScroll:true});},[projects]);
+    const current=()=>alive.current&&owner.current===PanelStock.username;
+    async function submit(event){
+      event.preventDefault();if(lock.current||loading||!current())return;const saving=!!draft.plan;lock.current=true;setBusy(true);setDraft(value=>({...value,error:""}));
+      try{
+        const plan=draft.plan,payload=saving?{action:"save",scope,targetProjectId:draft.targetProjectId,snapshot:plan.snapshot,revision:plan.revision,restoreEpoch:plan.restoreEpoch,reason:draft.reason,mutationId:mutation.current,confirmed:true}:{action:"preview",scope,targetProjectId:draft.targetProjectId};
+        const result=await request(payload);if(!current())return;
+        if(saving){if(result.ok!==true||result.summary?.target?.id!==draft.targetProjectId||result.summary?.target?.name!==plan.target.name||!Array.isArray(result.summary?.panelIds)||JSON.stringify(result.summary.panelIds.slice().sort())!==JSON.stringify(plan.panels.map(panel=>panel.id).sort()))throw Error("The saved project could not be verified. Retry the correction.");onClose();}
+        else{
+          const next=result.plan;if(result.ok!==true||next?.scope?.project!==scope.project||String(next.scope.orderNumber)!==String(scope.orderNumber)||next.target?.id!==draft.targetProjectId||!Array.isArray(next.panels)||!next.panels.length||new Set(next.panels.map(panel=>panel.id)).size!==next.panels.length||typeof next.snapshot!=="string"||!/^[a-f0-9]{64}$/.test(next.snapshot)||!Number.isSafeInteger(next.revision)||!Number.isSafeInteger(next.restoreEpoch))throw Error("The order preview could not be verified. Try again.");
+          mutation.current=crypto.randomUUID();setDraft(value=>({...value,plan:next,uncertain:false}));
+        }
+      }catch(error){if(current())setDraft(value=>({...value,error:error.message||"The project could not be changed.",uncertain:saving&&!error.status,plan:error.status?null:value.plan}));}
+      finally{lock.current=false;if(current())setBusy(false);}
+    }
+    function keyDown(event){if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(!busy)onClose();return;}if(event.key!=="Tab")return;const controls=[...form.current.querySelectorAll('button:not(:disabled),select:not(:disabled),textarea:not(:disabled)')],first=controls[0],last=controls.at(-1);if(event.shiftKey&&(document.activeElement===first||document.activeElement===form.current)){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}
+    const disabled=busy||draft.uncertain||!current(),plan=draft.plan;
+    return h("div",{className:"fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-6"},h("form",{ref:form,tabIndex:-1,role:"dialog","aria-modal":true,"aria-label":"Change CNC order project",onSubmit:submit,onKeyDown:keyDown,className:"max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-2xl"},
+      h("h2",{className:"text-lg font-semibold text-slate-900"},"Change order project"),h("p",{className:"mt-1 text-sm text-slate-600"},scope.project+" · Order "+scope.orderNumber),
+      h("label",{className:"mt-4 block text-sm font-medium text-slate-600"},"Correct project",h("select",{name:"targetProjectId","aria-label":"Correct project",required:true,value:draft.targetProjectId,disabled:disabled||loading||!projects,onChange:event=>setDraft(value=>({...value,targetProjectId:event.target.value,plan:null,error:""})),className:"mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"},h("option",{value:""},loading?"Loading projects…":"Select the correct project"),(projects||[]).map(project=>h("option",{key:project.id,value:project.id},project.name)))),
+      !loading&&!projects&&h("button",{type:"button",disabled:busy,onClick:()=>setRetry(value=>value+1),className:"mt-2 text-sm font-semibold text-cyan-800"},"Reload projects"),
+      h("label",{className:"mt-4 block text-sm font-medium text-slate-600"},"Reason for correction",h("textarea",{name:"reason",required:true,maxLength:1000,rows:2,value:draft.reason,disabled,onChange:event=>setDraft(value=>({...value,reason:event.target.value})),className:"mt-1.5 w-full rounded-lg border border-slate-300 p-3 text-sm"})),
+      plan&&h("section",{className:"mt-4 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm","aria-label":"Project correction preview"},h("p",{className:"font-semibold"},plan.scope.project+" → "+plan.target.name),h("p",{className:"mt-2"},"Order "+plan.scope.orderNumber+" · "+plan.panels.length+" panel record"+(plan.panels.length===1?"":"s")),h("ul",{className:"mt-2 max-h-40 overflow-auto space-y-1"},plan.panels.map(panel=>h("li",{key:panel.id},"Panel "+(panel.reference||panel.id)+" · Sheet "+(panel.sheetNumber||"-")+" · "+(panel.status==="completed"?"Cut":"Pending")))),h("p",{className:"mt-2"},plan.siteOrder?"Matches Site Order #"+plan.siteOrder.orderNumber+" · "+plan.siteOrder.project:"No matching Site Order at the destination."),h("p",{className:"mt-2"},"Panel IDs, order number, cutting details, stock history and QA evidence are kept. This moves the whole CNC order.")),
+      draft.error&&h("p",{role:"alert",className:"mt-3 text-sm text-red-700"},draft.error),draft.uncertain&&h("p",{className:"mt-2 text-sm text-slate-600"},"The save could not be confirmed. Retry to check the same correction before making another change."),
+      h("div",{className:"mt-5 flex justify-end gap-3"},h("button",{type:"button",disabled:busy,onClick:onClose,className:"rounded-lg border border-slate-300 px-4 py-2 text-sm"},"Cancel"),h("button",{type:"submit",disabled:busy||loading||!projects||!current(),className:"rounded-lg bg-cyan-800 px-4 py-2 text-sm font-semibold text-white"},busy?"Working…":draft.uncertain?"Retry correction":plan?"Move order":"Preview move"))));
+  }
   function CncPanelEdit({panel,variants,offcuts,cncPanels=[],onSave,onClose}) {
     const h=import_react.createElement,[form,setForm]=useState(()=>normalizeCncInput({...panel})),[error,setError]=useState(""),[clearSignature,setClearSignature]=useState(""),[stockSignature,setStockSignature]=useState(""),[partState,setPartState]=useState({rowKeys:[],rows:null,issues:[]});
     const reviewValue={...panel,...normalizeCncInput(form),sheetWidth:Number(form.sheetWidth),sheetHeight:Number(form.sheetHeight),totalPanelArea:Number(form.totalPanelArea)},sheetService=globalThis.PanelStockCncSheetStockEdit;
@@ -16898,7 +16953,7 @@ function compareCncOrders(a, b) {
     async function save(event){event.preventDefault();setBusy(true);setMessage("");try{const payload=Object.fromEntries(Object.keys(DEFAULT_CNC_SETTINGS).map(key=>[key,Number(form[key])])),response=await PanelStock.apiFetch(BAKED_WORKER_URL+"/cnc-settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}),result=await response.json().catch(()=>({}));if(!response.ok)throw Error(result.error||"CNC settings could not be saved.");onSaved(result.settings);setMessage("CNC settings saved.");}catch(error){setMessage(error.message||"CNC settings could not be saved.");}finally{setBusy(false);}}
     return h("div",{className:"mx-auto max-w-3xl px-4 py-6"},[h("div",{className:"mb-5"},[h("h1",{className:"text-2xl font-bold text-slate-900"},"CNC Settings"),h("p",{className:"mt-1 text-sm text-slate-500"},"Control off-cut suggestions and the waste colours used in newly downloaded shared Excel trackers.")]),h("form",{onSubmit:save,className:"space-y-5 rounded-xl border border-slate-200 bg-white p-5"},[field("minimumOffcutSizeMm","Minimum off-cut size (mm)","Both finished sides must be at least this size.",1,10000),field("cutEdgeAllowanceMm","Off-cut allowance on cut edge (mm)","Removed from the newly cut edge before an off-cut is proposed.",0,1000),h("fieldset",{className:"rounded-xl border border-slate-200 p-4"},[h("legend",{className:"px-1 text-sm font-semibold text-slate-800"},"Wastage percentage colours"),h("p",{className:"mb-3 text-xs text-slate-500"},"Set the upper limit for green and yellow. Anything above yellow displays red."),h("div",{className:"grid gap-4 sm:grid-cols-2"},[field("wasteGreenMax","Green up to (%)","Low wastage.",0,100),field("wasteYellowMax","Yellow up to (%)","Moderate wastage.",0,100)])]),message&&h("p",{role:"status",className:message.includes("saved")?"text-sm text-green-700":"text-sm text-red-700"},message),h("button",{type:"submit",disabled:busy,className:"rounded-lg bg-cyan-800 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"},busy?"Saving…":"Save CNC settings")])]);
   }
-  function CncPage({ cncPanels, variants, offcuts, isAdmin, onAddPanel, onEditPanel, onAddPanelsBulk, onCompletePanel, onCompleteSheet, onUndoCut, onCorrectPanelId, onReuploadOrderIds, onResetOrderQa, onRemovePanel, onRemoveScheduled, onBackfillDimensions, onPrintOffcutLabels }) {
+  function CncPage({ cncPanels, variants, offcuts, isAdmin, onAddPanel, onEditPanel, onAddPanelsBulk, onCompletePanel, onCompleteSheet, onUndoCut, onCorrectPanelId, onChangeOrderProject, onReuploadOrderIds, onResetOrderQa, onRemovePanel, onRemoveScheduled, onBackfillDimensions, onPrintOffcutLabels }) {
     const h = import_react.createElement;
     const componentLinkScope=(item,scope)=>String(item?.project??'').trim().replace(/\s+/g,' ').toLowerCase()===String(scope?.project??'').trim().replace(/\s+/g,' ').toLowerCase()&&String(item?.orderNumber??'').trim().replace(/\s+/g,' ').toLowerCase()===String(scope?.orderNumber??'').trim().replace(/\s+/g,' ').toLowerCase();
     const componentLinkAuth=owner=>{if(!isAdmin)throw Error("Only administrators can review component links.");if(typeof owner!=="string"||!owner||PanelStock.username!==owner)throw Error("Your account changed. Reopen the CNC tracker.");};
@@ -16932,6 +16987,7 @@ function compareCncOrders(a, b) {
     const [panelToUndo, setPanelToUndo] = useState(null);
     const [panelIdToCorrect, setPanelIdToCorrect] = useState(null);
     const [orderToReupload, setOrderToReupload] = useState(null);
+    const [orderProjectToCorrect,setOrderProjectToCorrect]=useState(null);
     const [orderQaToReset, setOrderQaToReset] = useState(null);
     const [form, setForm] = useState({ orderNumber: "", jobReference: "", sheetNumber: "", panelNumber: "",stockItemType:"",stockItemId:"",stockSku:"",sheetWidth:"",sheetHeight:"",totalPanelArea:"",isRemake:false,isTemplate:false,remakeReason:"" });
     const [linkCopied, setLinkCopied] = useState(false);
@@ -16968,6 +17024,7 @@ function compareCncOrders(a, b) {
     if (isAdmin && backfillOpen) return h(CncDimensionBackfill, { panels: cncPanels, onSave: onBackfillDimensions, onClose: () => setBackfillOpen(false) });
     return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
       isAdmin && panelToUndo && h(CncUndoCutDialog,{panel:panelToUndo,request:onUndoCut,onClose:()=>setPanelToUndo(null)}),
+      isAdmin && orderProjectToCorrect && h(CncOrderProjectCorrectionDialog,{scope:orderProjectToCorrect,request:onChangeOrderProject,onClose:()=>setOrderProjectToCorrect(null)}),
       isAdmin && panelIdToCorrect && h(CncPanelIdCorrectionDialog,{panel:panelIdToCorrect,request:onCorrectPanelId,onClose:()=>setPanelIdToCorrect(null)}),
       inputError && (0, import_jsx_runtime.jsx)("p", { role: "alert", className: "text-sm text-red-700 p-3", children: inputError }),
       sheetToComplete && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CncSheetDialog, { sheet: sheetToComplete, affectedPanels: cncPanels.filter((p) => p.status === "pending" && p.orderNumber === sheetToComplete.orderNumber && p.sheetNumber === sheetToComplete.sheetNumber && normalizeCncInput(p).jobReference === normalizeCncInput(sheetToComplete).jobReference && (!sheetToComplete.panelId || p.id === sheetToComplete.panelId)), onClose: () => setSheetToComplete(null), onConfirm: (offcut) => { if (sheetToComplete.panelId) onCompletePanel(sheetToComplete.panelId); else onCompleteSheet(sheetToComplete.orderNumber, sheetToComplete.sheetNumber,offcut,sheetToComplete.jobReference || ""); setSheetToComplete(null); } }),
@@ -17027,7 +17084,7 @@ function compareCncOrders(a, b) {
             ] })
           ] })
         ] }) }),
-        filtered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, { text: view === "pending" ? "No panels currently scheduled for the CNC." : "No completed panels yet." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CncJobGroups, { panels: filtered, allPanels: cncPanels, query: q, onPrintOffcutLabels: isAdmin ? onPrintOffcutLabels : null, onReuploadDrawings: isAdmin && typeof onReuploadOrderIds === "function" ? setOrderToReupload : null, onResetQa: isAdmin && typeof onResetOrderQa === "function" ? setOrderQaToReset : null, renderComponentLinks: isAdmin ? renderComponentLinks : null, onCompleteSheet: view === "pending" ? setSheetToComplete : null, onRemoveScheduled: isAdmin && view === "pending" ? onRemoveScheduled : null, renderGroup: (groupPanels) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", { className: "w-full text-sm", children: [
+        filtered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, { text: view === "pending" ? "No panels currently scheduled for the CNC." : "No completed panels yet." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CncJobGroups, { panels: filtered, allPanels: cncPanels, query: q, onPrintOffcutLabels: isAdmin ? onPrintOffcutLabels : null, onReuploadDrawings: isAdmin && typeof onReuploadOrderIds === "function" ? setOrderToReupload : null, onResetQa: isAdmin && typeof onResetOrderQa === "function" ? setOrderQaToReset : null, onChangeProject:isAdmin&&typeof onChangeOrderProject==="function"?setOrderProjectToCorrect:null, renderComponentLinks: isAdmin ? renderComponentLinks : null, onCompleteSheet: view === "pending" ? setSheetToComplete : null, onRemoveScheduled: isAdmin && view === "pending" ? onRemoveScheduled : null, renderGroup: (groupPanels) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", { className: "w-full text-sm", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: groupPanels.map((p, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { className: `border-t border-slate-100 ${i % 2 === 1 ? "bg-slate-50/30" : ""}`, children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { className: "px-4 py-3", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "min-w-0 flex flex-wrap items-center gap-2 pl-2", children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "font-bold text-slate-800", children: ["Panel ", normalizeCncInput(p).panelNumber,p.copyNumber?" · Copy "+p.copyNumber:""] }),
