@@ -18,6 +18,17 @@ test('the slideshow uses only configured projects and renders safe labels and di
  assert.match(tvMarkup(null,null,0,0,true),/Display unavailable/);
  assert.match(tvMarkup(null,{projects:[]},0,0,false),/No projects selected/);
 });
+test('overview distinguishes usable panel area from physical sheets cut',()=>{
+ const current={...project,metrics:{...project.metrics,cncM2:68.5,completedSheets:21,unmeasuredCncSheets:2}};
+ const snapshot={projects:[current],slideSeconds:15,serverTime:'2026-11-30T01:00:00Z'};
+ const before=JSON.stringify(snapshot);
+ for(const html of [tvMarkup(slidesFor(snapshot)[0],snapshot,0,2,false),dashboardMarkup(snapshot)]){
+  assert.match(html,/Usable panel area · 21 sheets cut/);
+  assert.match(html,/2 cut sheets have missing or incomplete usable panel areas\./);
+  assert.doesNotMatch(html,/21 completed sheets|2 completed sheets have/);
+ }
+ assert.equal(JSON.stringify(snapshot),before,'wording does not change production figures');
+});
 test('Work navigation is admin-only and the deployable build carries the TV assets',()=>{
  const index=fs.readFileSync(new URL('../index.html',`file://${__filename}`),'utf8');
  assert.match(index,/PANELSTOCK_FABRICATION_TV_ENABLED&&isAdmin/);assert.match(index,/function FabricationTvPage/);assert.match(index,/PANELSTOCK_FABRICATION_TV_ENABLED=true/);
