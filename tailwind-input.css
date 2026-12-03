@@ -533,3 +533,49 @@
 .ps-cnc-order-actions-panel[role=group]>button::before{content:"";display:block;flex:none;width:16px;height:16px;background:currentColor;-webkit-mask:var(--ps-cnc-action-icon) center/contain no-repeat;mask:var(--ps-cnc-action-icon) center/contain no-repeat}
 
 .ps-cnc-order-actions-divider{height:1px;flex:none;margin:4px 6px;background:#e2e8f0}
+
+/* Existing-record association: compact identity, selection and review. */
+.ps-assembly-link{container-type:inline-size;width:100%;max-width:880px;margin:12px 0;border:1px solid #dbe3ec;border-radius:12px;background:#fff;color:#334155;overflow:hidden}
+.ps-assembly-header{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid #e7edf2}
+.ps-assembly-symbol{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:9px;background:#edf7fa;color:#155e75}
+.ps-assembly-header h3{margin:0;font-size:17px;font-weight:600;line-height:1.4;color:#0f172a}
+.ps-assembly-header p{margin:3px 0 0;font-size:13px;line-height:1.5;color:#64748b}
+.ps-assembly-body{padding:18px 20px}
+.ps-assembly-record{min-width:0;padding:12px 14px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;overflow-wrap:anywhere}
+.ps-assembly-caption{display:block;margin-bottom:4px;font-size:11px;font-weight:500;color:#64748b}
+.ps-assembly-record>strong{display:block;font-size:14px;line-height:1.5;font-weight:600;color:#1e293b}
+.ps-assembly-record-meta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:6px;font-size:12px;line-height:1.5;color:#64748b}
+.ps-assembly-status{padding:1px 6px;border-radius:4px;background:#eaf1f5;color:#475569;font-size:11px}
+.ps-assembly-record-meta code{font-size:11px;overflow-wrap:anywhere}
+.ps-assembly-help{margin:12px 0 18px;color:#64748b;font-size:12px;line-height:1.6}
+.ps-assembly-help>summary{width:fit-content;padding:4px 0;color:#155e75;cursor:pointer}
+.ps-assembly-help p{margin:6px 0 0;max-width:76ch}
+.ps-assembly-field{display:block;margin:0;color:#334155;font-size:13px;font-weight:600}
+.ps-assembly-field select,.ps-assembly-field input{display:block;width:100%;min-width:0;min-height:42px;margin-top:7px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font-size:14px;font-weight:400;line-height:1.5}
+.ps-assembly-field select:disabled,.ps-assembly-field input:disabled{background:#f8fafc;color:#64748b;cursor:not-allowed}
+.ps-assembly-link button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#334155;font-size:13px;font-weight:600;line-height:1.4}
+.ps-assembly-link button:hover{background:#f1f5f9}
+.ps-assembly-link button:disabled{opacity:.5;cursor:not-allowed}
+.ps-assembly-link button>svg{flex:none}
+.ps-assembly-link button:focus-visible,.ps-assembly-field select:focus-visible,.ps-assembly-field input:focus-visible,.ps-assembly-help>summary:focus-visible,.ps-assembly-confirm input:focus-visible{outline:2px solid #0891b2;outline-offset:3px}
+.ps-assembly-candidates{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.ps-assembly-candidates>p{margin:0;color:#64748b;font-size:12px;line-height:1.6}
+.ps-assembly-empty{flex:1;min-width:0;padding:10px 12px;border-left:3px solid #e3b75b;border-radius:4px;background:#fffbeb;color:#92400e;font-size:12px;line-height:1.6}
+.ps-assembly-empty strong{font-weight:600}
+.ps-assembly-empty p{margin:2px 0 0}
+.ps-assembly-link .ps-assembly-refresh{flex:none;border-color:#dbe3ec;font-size:12px}
+.ps-assembly-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid #e7edf2;background:#f8fafc}
+.ps-assembly-link .ps-assembly-primary{border-color:#155e75;background:#155e75;color:#fff}
+.ps-assembly-link .ps-assembly-primary:hover{background:#164e63}
+.ps-assembly-error{margin:12px 0;padding:10px 12px;border:1px solid #fecaca;border-radius:7px;background:#fef2f2;color:#b91c1c;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.ps-assembly-loading{margin:12px 0;color:#64748b;font-size:13px}
+.ps-assembly-review{margin-top:18px;padding-top:18px;border-top:1px solid #e2e8f0}
+.ps-assembly-review h4{margin:0 0 12px;font-size:14px;font-weight:600;color:#1e293b}
+.ps-assembly-pair{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;gap:10px;margin-bottom:16px}
+.ps-assembly-arrow{text-align:center;color:#0891b2;font-size:20px}
+.ps-assembly-confirm{display:flex;align-items:flex-start;gap:10px;margin-top:14px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;color:#475569;font-size:12px;line-height:1.7}
+.ps-assembly-confirm input{flex:none;width:18px;height:18px;margin-top:2px;accent-color:#155e75}
+.ps-assembly-retry{margin:12px 0 0;color:#92400e;font-size:12px;line-height:1.6}
+@container(max-width:580px){.ps-assembly-header{padding:16px}.ps-assembly-body{padding:16px}.ps-assembly-candidates{align-items:flex-start;flex-direction:column}.ps-assembly-link .ps-assembly-refresh{align-self:flex-end}.ps-assembly-footer{padding:14px 16px}.ps-assembly-pair{grid-template-columns:minmax(0,1fr);gap:6px}.ps-assembly-arrow{transform:rotate(90deg)}}
+@container(max-width:380px){.ps-assembly-footer{display:grid;grid-template-columns:minmax(0,1fr)}.ps-assembly-footer button{width:100%}}
+@media(pointer:coarse){.ps-assembly-link button{min-height:44px}.ps-assembly-field select,.ps-assembly-field input{min-height:44px;font-size:16px}.ps-assembly-help>summary{padding:10px 0}}
