@@ -40,21 +40,23 @@
   }
   function projectSection(p,kind,context={}){
     const historical=Boolean(context.statisticsDate&&context.statisticsDate!==statisticsDay(context.serverTime));
-    const b=p.budget,m=p.metrics,l=calculateLabour(b);
+    const b=p.budget,m=p.metrics,l=calculateLabour(b),wholeSheets=context.cncAreaBasis==='completed-sheets';
     const percentage=b.scopeM2>0?Math.round(m.fabricatedM2/b.scopeM2*100):null;
     let title,main;
     if(kind==='overview'){
       title=historical?'Current project overview':'Project overview';
-      main=`<div class="fdt-stats">${stat('CNC complete',number(m.cncM2),'m²','Usable panel area · '+number(m.completedSheets)+' sheets cut')}${stat('Fabricated / QA approved',number(m.fabricatedM2),'m²','Actual panel area · current QA approvals',bar(m.fabricatedM2,b.scopeM2,'Fabrication scope complete'))}</div><div class="fdt-bottom"><div><span>Sheets awaiting CNC</span><strong>${number(m.pendingSheets)}</strong></div><div><span>Fabrication scope</span><strong>${b.scopeM2>0?number(b.scopeM2)+' m²':'Not configured'}</strong></div><div><span>Fabrication progress</span><strong>${percentage===null?'—':percentage+'%'}</strong></div></div><p class="fdt-note">CNC uses recorded usable panel area; fabrication uses current QA-approved actual area.${m.unmeasuredCncSheets?' '+number(m.unmeasuredCncSheets)+' cut sheets have missing or incomplete usable panel areas.':''}</p>`;
+      const cncContext=(wholeSheets?'Recorded panel area':'Legacy usable panel area')+' · '+number(m.completedSheets)+' sheets cut';
+      const cncNote=wholeSheets?'CNC counts the full recorded panel area of completed sheets, including panels reported unusable.':'Legacy usable panel totals · refresh to load completed-sheet totals.';
+      main=`<div class="fdt-stats">${stat('CNC complete',number(m.cncM2),'m²',cncContext)}${stat('Fabricated / QA approved',number(m.fabricatedM2),'m²','Actual panel area · current QA approvals',bar(m.fabricatedM2,b.scopeM2,'Fabrication scope complete'))}</div><div class="fdt-bottom"><div><span>Sheets awaiting CNC</span><strong>${number(m.pendingSheets)}</strong></div><div><span>Fabrication scope</span><strong>${b.scopeM2>0?number(b.scopeM2)+' m²':'Not configured'}</strong></div><div><span>Fabrication progress</span><strong>${percentage===null?'—':percentage+'%'}</strong></div></div><p class="fdt-note">${cncNote} Fabrication uses current QA-approved actual area.${wholeSheets&&m.unmeasuredCncSheets?' '+number(m.unmeasuredCncSheets)+' cut sheets have missing recorded panel areas.':''}</p>`;
     }else if(kind==='today'){
       title=historical?'Output · '+statisticsDateLabel(context.statisticsDate):"Today's output";
-      const hasDailyCounts=['cncTodaySheets','cncTodayUsableParts','cncTodayUnusableParts','unmeasuredCncTodaySheets'].every(key=>Number.isSafeInteger(m[key])&&m[key]>=0);
-      const incomplete=hasDailyCounts&&m.unmeasuredCncTodaySheets>0,unknown=incomplete&&!(m.cncTodayM2>0);
-      const counts=hasDailyCounts?number(m.cncTodayUsableParts)+' usable '+(m.cncTodayUsableParts===1?'part':'parts')+' · '+number(m.cncTodayUnusableParts)+' unusable · '+number(m.cncTodaySheets)+' '+(m.cncTodaySheets===1?'sheet':'sheets')+' cut':'';
+      const hasDailyCounts=['cncTodaySheets','unmeasuredCncTodaySheets'].every(key=>Number.isSafeInteger(m[key])&&m[key]>=0);
+      const incomplete=wholeSheets&&hasDailyCounts&&m.unmeasuredCncTodaySheets>0,unknown=incomplete&&!(m.cncTodayM2>0);
+      const counts=hasDailyCounts?number(m.cncTodaySheets)+' '+(m.cncTodaySheets===1?'sheet':'sheets')+' cut':'';
       const target=b.cncDailyTarget>0?(historical?'Current target ':'Target ')+number(b.cncDailyTarget)+' panel m²':'Daily target not configured';
-      const cncContext=[incomplete?(unknown?'Area not recorded':'Known area · total incomplete'):'',counts,target].filter(Boolean).join('<br>');
-      const missingNote=incomplete?number(m.unmeasuredCncTodaySheets)+' '+(m.unmeasuredCncTodaySheets===1?'sheet has':'sheets have')+' missing or incomplete usable panel m².'+(m.cncTodayUnusableParts>0?' Individual panel m² are required after a partial recut.':' Record individual panel m² to complete this total.'):'';
-      const cncExtra=incomplete?'<p>'+missingNote+'</p>'+(context.allowCncAreaRepair?'<div class="fd-actions"><button type="button" data-cnc-area-review="'+esc(p.id)+'">Record CNC areas</button></div>':''):bar(m.cncTodayM2,b.cncDailyTarget,'Daily CNC target');
+      const cncContext=[wholeSheets?'':'Legacy usable panel area · refresh to load completed-sheet totals',incomplete?(unknown?'Sheet panel area not recorded':'Known sheet area · total incomplete'):'',counts,target].filter(Boolean).join('<br>');
+      const missingNote=incomplete?number(m.unmeasuredCncTodaySheets)+' '+(m.unmeasuredCncTodaySheets===1?'sheet has':'sheets have')+' missing recorded panel m².':'';
+      const cncExtra=incomplete?'<p>'+missingNote+'</p>':wholeSheets?bar(m.cncTodayM2,b.cncDailyTarget,'Daily CNC target'):'';
       main=`<div class="fdt-stats">${stat(historical?'CNC on selected date':'CNC today',unknown?'—':number(m.cncTodayM2),unknown?'':'m²',cncContext,cncExtra)}${stat(historical?'Fabricated on selected date':'Fabricated today',number(m.fabricatedTodayM2),'m²',b.fabDailyTarget>0?(historical?'Current target ':'Target ')+number(b.fabDailyTarget)+' panel m²':'Daily target not configured',bar(m.fabricatedTodayM2,b.fabDailyTarget,'Daily fabrication target'))}</div><p class="fdt-note">${historical?'Completed CNC sheets and approved panel area on '+esc(statisticsDateLabel(context.statisticsDate)):'Today\'s completed CNC sheets and approved panel area'} · Australia/Brisbane.</p>`;
     }else{
       title=historical?'Current labour budget · admin only':'Labour budget · admin only';
@@ -69,7 +71,7 @@
     const status=stale?'Connection lost · showing last saved data · retrying':`Updated ${updatedAt(snapshot)} AEST · refreshes every 30 seconds`;
     return `<div class="fd-dashboard-heading"><div><h3>Project status</h3><p>${projects.length} ${projects.length===1?'project':'projects'} shown · production metrics shared with the TV</p></div><span class="${stale?'fd-error':''}" role="status">${esc(status)}</span></div>${projects.length?`<div class="fd-project-cards">${projects.map(p=>{
       const progress=projectSection(p,'overview',snapshot).percentage;
-      return `<article class="fd-project-card"><header class="fd-card-heading"><div><p>${esc(p.projectNumber||'Project')}</p><h3>${esc(p.name)}</h3></div><span class="fd-progress">${progress===null?'Scope not configured':progress+'% fabricated'}</span></header><div class="fd-project-sections">${['overview','today','budget'].map(kind=>{const {title,main}=projectSection(p,kind,{...snapshot,allowCncAreaRepair:true});return `<section class="fd-metrics fd-${kind}"><h4>${title}</h4>${main}</section>`;}).join('')}</div></article>`;
+      return `<article class="fd-project-card"><header class="fd-card-heading"><div><p>${esc(p.projectNumber||'Project')}</p><h3>${esc(p.name)}</h3></div><span class="fd-progress">${progress===null?'Scope not configured':progress+'% fabricated'}</span></header><div class="fd-project-sections">${['overview','today','budget'].map(kind=>{const {title,main}=projectSection(p,kind,snapshot);return `<section class="fd-metrics fd-${kind}"><h4>${title}</h4>${main}</section>`;}).join('')}</div></article>`;
     }).join('')}</div>`:'<div class="fd-empty"><h3>No projects selected</h3><p>Choose existing projects under Configure projects &amp; budgets, then save to show their status here and on the optional TV display.</p></div>'}`;
   }
   function tvMarkup(slide,snapshot,index,total,stale){
