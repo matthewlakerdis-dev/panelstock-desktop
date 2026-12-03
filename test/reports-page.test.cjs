@@ -54,3 +54,23 @@ test('QA options narrow by project and order, and both order overview types are 
  await overview().props.onClick();
  assert.deepEqual(requested,[{project:'North',orderNumber:'001'},{orderId:'gate-1'}]);
 });
+
+test('Production m² offers only orders for the selected project and clears stale orders',async()=>{
+ const downloads=[];
+ const h=harness({
+  loadProductionOptions:async()=>[{project:'North',orders:['001','002']},{project:'South',orders:['001','010']}],
+  download:async (report,filters)=>downloads.push([report,{...filters}])
+ });
+ const order=()=>h.report().find(node=>node.type==='label'&&node.children[0].children[0]==='Order number').children[1];
+ h.pick('Report','m2');h.report();await h.tick();
+ assert.equal(order().props.disabled,true);
+ h.pick('Project','North');h.pick('Order number','002');
+ assert.ok(!children(order()).some(node=>node.props.value==='010'));
+ await h.report().find(node=>node.type==='form').props.onSubmit({preventDefault(){}});
+ assert.equal(downloads[0][1].project,'North');
+ assert.equal(downloads[0][1].order,'002');
+ h.pick('Project','South');
+ assert.equal(order().props.value,'');
+ assert.ok(children(order()).some(node=>node.props.value==='010'));
+ assert.ok(!children(order()).some(node=>node.props.value==='002'));
+});

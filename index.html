@@ -15081,6 +15081,7 @@ ${xrefStart}
             QaReport,
             ActiveOrdersReportButton,
             loadOrders:loadReportOrders,
+            loadProductionOptions,
             download:downloadReport
           }),
           tab === "audit" && isAdmin && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AuditCenter, { transactions, onExportExcel:exportActivityExcel, onExportPDF:exportActivityPDF }),
@@ -19798,6 +19799,12 @@ e("div",{className:"ps-delivery-issue-actions"},e("button",{type:"button",classN
     const result = await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(result.error || "Orders could not be loaded.");
     return result.orders || [];
+  }
+  async function loadProductionOptions() {
+    const response=await PanelStock.apiFetch(BAKED_WORKER_URL+"/reports/production-area-options");
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Projects and orders could not be loaded.");
+    return result.projects||[];
   }
   async function loadQaReports() {
     const response = await PanelStock.apiFetch(BAKED_WORKER_URL+"/qa");
