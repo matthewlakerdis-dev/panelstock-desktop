@@ -5,13 +5,14 @@
 <script>globalThis.PANELSTOCK_GATE_PROGRESS_ENABLED=true;globalThis.PANELSTOCK_FABRICATION_TV_ENABLED=true;</script>
 <meta charset="utf-8" />
 <link rel="stylesheet" href="fabrication-display.css?v=fabrication-tv-1" />
+<script src="cnc-panel-area-repair.js?v=20261204"></script>
 <script src="fabrication-display.js?v=fabrication-tv-1&cnc-recuts=20261203"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>PanelStock — Desktop</title>
 <meta name="theme-color" content="#0f172a" />
 <link rel="icon" href="icon-192.png" />
 
-<link rel="stylesheet" href="tailwind.css?v=44ffc4c128c9" />
+<link rel="stylesheet" href="tailwind.css?v=5fe62e216d11" />
 <style>
 .order-attachments{margin-top:20px;padding:18px;border:1px solid #dbe3ec;border-radius:12px;background:#f8fafc}
 .order-attachments h3{margin:0 0 6px;font-size:15px;font-weight:600;color:#0f172a}
@@ -17903,13 +17904,27 @@ return e("div",{className:"relative block text-xs font-medium text-slate-600"},e
   }
 
   function FabricationTvPage({username}) {
-    const root=useRef(null);
+    const root=useRef(null),viewRef=useRef(null);
+    const [areaScope,setAreaScope]=useState(()=>{const initial=window.PanelStockCncPanelAreaRepair?.takeInitialPrefill?.();return initial?{...initial,owner:username}:null;});
+    const requestCncAreaRepair=import_react.useCallback(async(path,options={})=>{
+      if(PanelStock.username!==username)throw Error("Your account changed. Reopen the CNC area review.");
+      await PanelStock.outbox?.flush?.(username);
+      if(PanelStock.username!==username)throw Error("Your account changed. Reopen the CNC area review.");
+      if(PanelStock.outbox?.pending?.())throw Error("Sync your saved changes before recording CNC areas.");
+      const response=await PanelStock.apiFetch(BAKED_WORKER_URL+path,{method:options.method||"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options.body||{}),signal:AbortSignal.timeout(20000)}),result=await response.json().catch(()=>null);
+      if(PanelStock.username!==username)throw Error("Your account changed. Reopen the CNC area review.");
+      if(!response.ok)throw Object.assign(Error(result?.error||"CNC areas could not be loaded or saved."),{status:response.status});
+      if(result?.ok!==true)throw Error("The CNC area response could not be verified. Retry the same request.");
+      return result;
+    },[username]);
     useEffect(()=>{
       if(!root.current||PanelStock.username!==username)return;
-      const view=window.PanelStockFabricationDisplay.mount(root.current,{username,workerUrl:BAKED_WORKER_URL,currentUsername:()=>PanelStock.username,apiFetch:(url,options)=>PanelStock.apiFetch(url,options),confirm:options=>PanelStock.confirm(options),showCopy:options=>PanelStock.showCopy(options)});
-      return()=>view.destroy();
+      const view=window.PanelStockFabricationDisplay.mount(root.current,{username,workerUrl:BAKED_WORKER_URL,currentUsername:()=>PanelStock.username,apiFetch:(url,options)=>PanelStock.apiFetch(url,options),confirm:options=>PanelStock.confirm(options),showCopy:options=>PanelStock.showCopy(options),onCncAreaReview:scope=>{if(PanelStock.username===username)setAreaScope({...scope,owner:username});}});
+      viewRef.current=view;
+      return()=>{viewRef.current=null;view.destroy();};
     },[username]);
-    return (0,import_jsx_runtime.jsx)("div",{ref:root,children:"Loading fabrication tracker…"});
+    const Repair=window.PanelStockCncPanelAreaRepair?.Dialog;
+    return (0,import_jsx_runtime.jsxs)("div",{children:[(0,import_jsx_runtime.jsx)("div",{ref:root,children:"Loading fabrication tracker…"}),areaScope?.owner===username&&typeof Repair==="function"&&(0,import_jsx_runtime.jsx)(Repair,{React:import_react,scope:areaScope,request:requestCncAreaRepair,onClose:()=>setAreaScope(null),onSaved:result=>{setAreaScope(null);void viewRef.current?.refresh?.(result?.date);}},username),areaScope?.owner===username&&typeof Repair!=="function"&&(0,import_jsx_runtime.jsx)("p",{role:"alert",className:"mt-3 text-sm text-red-700",children:"The CNC area review could not be loaded. Refresh the page and try again."})]});
   }
   function PurchaseRequestsPage({username}) {
     const root=useRef(null);
