@@ -78,3 +78,9 @@ test('Fabrication coating is optional and only adds coating to Order and Fabrica
  await f.controller.save();assert.equal(JSON.parse(f.requests.at(-1).options.body).fabricationCoating,'required');
  f.controller.update('plan','fabricationCoating','not_required');draft=f.controller.state.draft;assert.equal(model.dates(draft,model.definitions(initial,draft)).some(row=>row.stage==='powderPickup'),false);
 });
+
+test('an explicitly scheduled powder pickup appears before any send date is set',()=>{
+ const draft={stages:fields(),powderPickupDateOverride:'2026-12-16'};
+ const rows=dates(draft);assert.equal(rows.find(row=>row.stage==='powderPickup').date,'2026-12-16');assert.equal(rows.some(row=>row.stage==='powderCoating'),false);
+ draft.stages.powderCoating.notApplicable=true;assert.equal(dates(draft).some(row=>row.stage==='powderPickup'),false);
+});

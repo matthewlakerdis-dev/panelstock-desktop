@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8'),a=html.indexOf('    const selectedProject=',html.indexOf('  function SchedulePage')),b=html.indexOf('    const anchor=',a);
-function render(editor,orders){let current=editor,pdfOrder=null;const context={editor,projects:[{id:'p1',name:'One'},{id:'p2',name:'Two'},{id:'factory',scheduleOnly:true}],orders:orders||[{id:'a',projectId:'p1',orderNumber:'1',orderType:'Panels'},{id:'b',project:' TWO ',orderNumber:'2',orderType:'Brackets'}],e:(type,props,...children)=>({type,props,children}),field:()=>({type:'input'}),update:(key,value)=>{current={...current,[key]:value}},setPdfOrder:order=>{pdfOrder=order},setEditor:fn=>{current=fn(current)}};const result=vm.runInNewContext(html.slice(a,b)+';({activityField,productionOrderDetails})',context);return {tree:result.activityField,details:result.productionOrderDetails,current:()=>current,pdf:()=>pdfOrder};}
+function render(editor,orders){let current=editor,pdfOrder=null;const context={editor,projects:[{id:'p1',name:'One'},{id:'p2',name:'Two'},{id:'factory',scheduleOnly:true}],orders:orders||[{id:'a',projectId:'p1',orderNumber:'1',orderType:'Panels'},{id:'b',project:' TWO ',orderNumber:'2',orderType:'Brackets'}],e:(type,props,...children)=>({type,props,children}),field:()=>({type:'input'}),update:(key,value)=>{current={...current,[key]:value}},setPdfOrder:order=>{pdfOrder=order},setEditor:fn=>{current=fn(current)}};const result=vm.runInNewContext(html.slice(a,b)+';({activityField,productionOrderDetails,productionPlanHint})',context);return {tree:result.activityField,details:result.productionOrderDetails,hint:result.productionPlanHint,current:()=>current,pdf:()=>pdfOrder};}
 test('activity selects only the selected project orders and saves order identity',()=>{const h=render({projectId:'p1'}),select=h.tree.children[1];assert.equal(select.type,'select');assert.equal(select.children[2].length,1);assert.equal(select.children[2][0].props.value,'a');select.props.onChange({target:{value:'a'}});assert.equal(h.current().orderId,'a');assert.equal(h.current().title,'Order 1 · Panels');const other=render({projectId:'p2'}).tree.children[1];assert.equal(other.children[2][0].props.value,'b');});
 test('activity waits for project selection and factory keeps free text',()=>{assert.equal(render({projectId:''}).tree.children[1].props.disabled,true);assert.equal(render({projectId:'factory'}).tree.type,'input');});
 
@@ -57,4 +57,10 @@ test('existing production bookings retain their order PDF when the project is no
  const order={id:'old-order',projectId:'archived',project:'Archived project',orderNumber:'44',orderType:'Other',orderTypeOther:'Special brackets'},h=render({productionPlanStage:'fabrication',projectId:'archived',project:'Archived project',orderId:'old-order'},[order]),nodes=detailNodes(h.details);
  assert.ok(nodes.some(node=>node.type==='dd'&&node.children[0]==='Other: Special brackets'));
  nodes.find(node=>node.type==='button').props.onClick();assert.equal(h.pdf().id,'old-order');
+});
+
+test('manual order scheduling explains how the selected task updates the production plan',()=>{
+ const production=render({projectId:'p1',orderId:'a',scheduleType:'fabrication'});assert.match(production.hint.children[0],/sends its date to the matching step/);
+ const general=render({projectId:'p1',orderId:'a',scheduleType:'general'});assert.match(general.hint.children[0],/Choose the matching production task/);
+ assert.equal(render({projectId:'p1',orderId:'a',productionPlanStage:'fabrication'}).hint,false);
 });
