@@ -2660,8 +2660,8 @@ video {
 @media(pointer:coarse){.ps-assembly-link button{min-height:44px}.ps-assembly-field select,.ps-assembly-field input{min-height:44px;font-size:16px}.ps-assembly-help>summary{padding:10px 0}}
 
 /* Component review lives outside the Actions popover. */
-.ps-component-overlay{position:fixed;inset:0;z-index:70;overflow-y:auto;overscroll-behavior:contain;padding:24px;background:#0f172a66;color:#334155}
-.ps-component-window{width:100%;max-width:1040px;min-height:320px;margin:0 auto;border:1px solid #dbe3ec;border-radius:14px;background:#fff;box-shadow:0 20px 60px #0f172a26;overflow:clip}
+.ps-component-overlay{position:fixed;inset:0;z-index:70;overflow-y:auto;overscroll-behavior:contain;padding:16px;background:#0f172a66;color:#334155}
+.ps-component-window{width:100%;max-width:none;min-height:320px;margin:0 auto;border:1px solid #dbe3ec;border-radius:14px;background:#fff;box-shadow:0 20px 60px #0f172a26;overflow:clip}
 .ps-component-window[hidden]{display:none}
 .ps-component-header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:20px 24px;border-bottom:1px solid #e2e8f0;background:#fff}
 .ps-component-eyebrow{display:block;margin-bottom:5px;color:#64748b;font-size:11px;line-height:1.5}
@@ -2692,7 +2692,7 @@ video {
 .ps-component-legacy{margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f0}
 .ps-component-legacy-hint{margin-top:12px;font-size:12px;line-height:1.6;color:#64748b}
 .ps-component-footnote{padding:14px 24px;border-top:1px solid #e7edf2;background:#f8fafc;font-size:11px;line-height:1.6;color:#64748b}
-.ps-component-association{max-width:880px;margin:0 auto}
+.ps-component-association{max-width:none;margin:0 auto}
 .ps-component-association .ps-assembly-link{margin:0}
 .ps-assembly-header{flex-wrap:wrap}
 .ps-assembly-header .ps-assembly-back{margin-right:auto;min-height:36px;font-size:12px}
@@ -2705,11 +2705,11 @@ video {
 
 /* Keep both review windows inside the visible screen; scroll only their body. */
 .ps-component-overlay{inset:auto;top:var(--ps-review-top,0px);left:var(--ps-review-left,0px);width:var(--ps-review-width,100vw);height:var(--ps-review-height,100dvh);display:flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box}
-.ps-component-window{display:flex;flex-direction:column;min-height:0;max-height:100%;margin:0}
+.ps-component-window{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100%;margin:0}
 .ps-component-header,.ps-component-footnote{flex:none}
 .ps-component-content{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
-.ps-component-association{display:flex;width:100%;min-height:0;max-height:100%;margin:0}
-.ps-component-association .ps-assembly-link{display:flex;flex-direction:column;min-height:0;max-height:100%}
+.ps-component-association{display:flex;width:100%;height:100%;min-height:0;max-height:100%;margin:0}
+.ps-component-association .ps-assembly-link{display:flex;flex-direction:column;width:100%;max-width:none;height:100%;min-height:0;max-height:100%}
 .ps-component-association .ps-assembly-header,.ps-component-association .ps-assembly-footer{flex:none}
 .ps-component-association .ps-assembly-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
 @media(max-height:540px){.ps-component-overlay{padding:8px}.ps-component-header{padding:12px 16px;gap:12px}.ps-component-eyebrow{display:none}.ps-component-header h2{font-size:18px}.ps-component-header p{margin-top:4px}.ps-component-content{padding:12px 16px}.ps-component-footnote{padding:8px 16px}.ps-component-association .ps-assembly-header{padding:10px 16px}.ps-component-association .ps-assembly-header h3{font-size:15px}.ps-component-association .ps-assembly-header p{display:none}.ps-component-association .ps-assembly-footer{padding:10px 16px}.ps-component-association .ps-assembly-back{flex-basis:auto;margin-bottom:0}}
