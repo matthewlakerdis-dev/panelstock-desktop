@@ -93,3 +93,12 @@ test('Dispatch labels exempt panels truthfully while keeping routing, coating an
  const view=fixture({kind:'qa'}),loads=[{id:'load',project:'Project Alpha',orderNumber:'007',status:'waiting',routing:false,qaComplete:true,fabricationComplete:false,ready:false,requiresPowderCoating:true,legs:[],items:[{id:'granted',reference:'granted',sheetNumber:'1',routing:false,qa:true,qaStatus:'not_required',qaExemption:exemption}]}];let cursor=0;view.context.useState=initial=>{const values=[loads,false,'',null,{},'','active'],index=cursor++;return [index<values.length?values[index]:initial,()=>{}];};view.context.useEffect=()=>{};let tree=view.context.PanelDispatchLoads();assert.match(text(tree),/QA not required · manager/);assert.match(text(tree),/Awaiting routing/);assert.doesNotMatch(text(tree),/QA approved/);assert.equal(button(tree,'Send to powder coaters').props.disabled,true);
  loads[0]={...loads[0],status:'awaiting_final_qa',routing:true,fabricationComplete:true,ready:false,coatingCompleted:{by:'coater'},items:[{...loads[0].items[0],routing:true}]};cursor=0;tree=view.context.PanelDispatchLoads();assert.ok(button(tree,'Approve final QA'));assert.equal(button(tree,'Dispatch to site'),undefined);assert.match(text(tree),/Confirmed by QA or exemption/);
 });
+
+test('spreadsheet sync entry is admin-only and opens its own setup without changing QA requirement state hooks',()=>{
+ const view=fixture({kind:'qa',items:[]});
+ assert.ok(button(view.render(),'Spreadsheet sync'));
+ assert.equal(button(view.render({isAdmin:false}),'Spreadsheet sync'),undefined);
+ button(view.render(),'Spreadsheet sync').props.onClick();
+ const opened=view.render();assert.equal(opened.tag,view.context.QaSpreadsheetSyncSetup);assert.equal(opened.props.username,'admin');assert.equal(opened.props.isAdmin,true);
+ opened.props.onClose();assert.ok(button(view.render(),'QA requirements'));
+});
