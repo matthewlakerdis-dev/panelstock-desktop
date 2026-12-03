@@ -135,7 +135,7 @@ test('repeated physical panels retain full IDs, each receives sticker m² and re
  const f=fixture({pages,labels:parsed});await f.upload();await f.uploadStickers();
  assert.equal(f.fields().length,5);assert.deepEqual(f.fields().map(field=>Number(field.props.value)),[.91,.02,.02,.97,.02]);
  assert.match(text(f.pdf.draw()),/Fabrication total: 1.940 m² · CNC sheet panel area: 1.920 m²/);
- assert.match(text(f.areaUi().draw()),/Copy 3/);await f.confirm();f.save();assert.equal(f.saves.length,1);
+ assert.doesNotMatch(text(f.areaUi().draw()),/\bCopy\s+\d+\b/);await f.confirm();f.save();assert.equal(f.saves.length,1);
  const rows=f.saves[0][0];assert.deepEqual(rows.map(row=>[row.panelNumber,row.copyNumber]),detected.map(row=>[row.panelNumber,row.copyNumber]));
  assert.ok(rows.every(row=>row.totalPanelArea===1.92&&row.panelAreaScope==='sheet'));
  assert.equal(Math.round(rows.reduce((sum,row)=>sum+row.fabricationArea.areaM2,0)*100),194);

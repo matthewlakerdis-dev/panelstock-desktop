@@ -288,15 +288,15 @@
 <link rel="stylesheet" href="user-bulk-import.css?v=1">
 <script src="qa-panel-area-import.js?v=20261126-area-reset"></script>
 <script src="qa-assembly-caps.js?v=20261127"></script>
-<script src="cnc-order-id-reupload.js?v=20261128-reupload-retry"></script>
+<script src="cnc-order-id-reupload.js?v=20261128-reupload-retry&panel-id-labels=20261203"></script>
 <script src="cnc-order-qa-reset.js?v=20261126"></script>
 <script src="cnc-sticker-parser.js?v=20261127&project-name=20261201&areas-only=20261201&wrapped-id=20261202"></script>
 <script src="cnc-sticker-review.js?v=20261127&part-area=20261130&matching=20261201&project-name=20261201"></script>
 <script src="cnc-sheet-stock-edit.js?v=20261127-sheet-stock-edit"></script>
-<script src="cnc-part-rows.js?v=20261130&cap-draft=20261130&part-area=20261130&cap-scope=20261130"></script>
-<script src="cnc-main-panel-groups.js?v=20261130"></script>
-<script src="cnc-recuts.js?v=20261203"></script>
-<script src="cnc-sticker-areas.js?v=20261201&numeric-order=20261203&issues-only=20261203&upload-style=20261201&match-summary=20261201&collapsed-default=20261201"></script>
+<script src="cnc-part-rows.js?v=20261130&cap-draft=20261130&part-area=20261130&cap-scope=20261130&panel-id-labels=20261203"></script>
+<script src="cnc-main-panel-groups.js?v=20261130&panel-id-labels=20261203"></script>
+<script src="cnc-recuts.js?v=20261203&panel-id-labels=20261203"></script>
+<script src="cnc-sticker-areas.js?v=20261201&numeric-order=20261203&issues-only=20261203&upload-style=20261201&match-summary=20261201&collapsed-default=20261201&panel-id-labels=20261203"></script>
 <script src="user-bulk-import.js?v=1"></script>
 <script src="order-lead-times.js?v=1"></script>
 <script src="order-production-plan.js?v=2"></script>
@@ -17241,7 +17241,7 @@ function compareCncOrders(a, b) {
         view!=="recut" && (filtered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, { text: view === "pending" ? "No panels currently scheduled for the CNC." : "No completed panels yet." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CncJobGroups, { panels: filtered, allPanels: cncPanels.filter(panel=>!panel.cncRecutAggregate), query: q, groupExpansion, onPrintOffcutLabels: isAdmin ? onPrintOffcutLabels : null, onReuploadDrawings: isAdmin && typeof onReuploadOrderIds === "function" ? setOrderToReupload : null, onResetQa: isAdmin && typeof onResetOrderQa === "function" ? setOrderQaToReset : null, onChangeProject:isAdmin&&typeof onChangeOrderProject==="function"?setOrderProjectToCorrect:null, renderComponentLinks: isAdmin ? renderComponentLinks : null, onCompleteSheet: view === "pending" ? setSheetToComplete : null, onReportUnusable:recutEnabled?setRecutScope:null, onRemoveScheduled: isAdmin && view === "pending" ? onRemoveScheduled : null, renderGroup: (groupPanels) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", { className: "w-full text-sm", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: groupPanels.map((p, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { className: `border-t border-slate-100 ${i % 2 === 1 ? "bg-slate-50/30" : ""}`, children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { className: "px-4 py-3", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "min-w-0 flex flex-wrap items-center gap-2 pl-2", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "font-bold text-slate-800", children: ["Panel ", normalizeCncInput(p).panelNumber,p.copyNumber?" · Copy "+p.copyNumber:""] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "font-bold text-slate-800", children: ["Panel ", normalizeCncInput(p).panelNumber] }),
               p.isRemake && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { title: p.remakeReason ? `Remake reason: ${p.remakeReason}` : "Remake", className: "shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800", children: "Remake" }),
               p.isTemplate && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "shrink-0 rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold text-cyan-800", children: "Template" }),
               p.isRemake && p.remakeReason && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "text-xs text-amber-800", children: ["Reason: ", p.remakeReason] }),
