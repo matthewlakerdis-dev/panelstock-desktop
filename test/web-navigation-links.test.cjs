@@ -178,10 +178,16 @@ test('requestor history respects changed permissions and removes the listener on
 
 
 test('every internal sidebar page restores its actual parent and matching breadcrumb on refresh',()=>{
- const expected={workshop:'Stock',receive:'Stock',damage:'Stock',transfer:'Stock',cnc:'CNC','cnc-settings':'CNC','purchase-requests':'Purchasing',schedule:'Work',projects:'Work',orders:'Work','gate-progress':'Work',dispatch:'Dispatch',jobs:'Dispatch',qa:'QA','qa-settings':'QA','org-chart':'Administration',access:'Administration',audit:'Administration',reports:'Administration',settings:'Administration','dispatch-settings':'Administration',profile:'Account',notifications:'Account',support:'Help'};
+ const expected={workshop:'Stock',stocktake:'Stock',receive:'Stock',damage:'Stock',transfer:'Stock',cnc:'CNC','cnc-settings':'CNC','purchase-requests':'Purchasing',schedule:'Work',projects:'Work',orders:'Work','gate-progress':'Work',dispatch:'Dispatch',jobs:'Dispatch',qa:'QA','qa-settings':'QA','org-chart':'Administration',access:'Administration',audit:'Administration',reports:'Administration',settings:'Administration','dispatch-settings':'Administration',profile:'Account',notifications:'Account',support:'Help'};
  for(const [page,parent]of Object.entries(expected)){
   const h=loadingNavigation('?page='+page),session={username:'Tester',isAdmin:true,taskAccess:{}};
   h.render({...session,loading:true});const rendered=h.render({...session,loading:false});assert.equal(rendered.breadcrumbParent,parent,page);
   const group=rendered.navGroups.find(group=>group.label===parent);assert.equal(h.observed.group,group?.key||null,page);
  }
+});
+
+
+test('Stocktake has its own permitted route beside SOH, including history and direct links',()=>{
+ const h=loadingNavigation('?page=stocktake'),session={username:'Counter',isAdmin:false,taskAccess:{'factory.stock':true}};h.render({...session,loading:true});const page=h.render({...session,loading:false});assert.equal(h.observed.tab,'stocktake');assert.equal(page.breadcrumbParent,'Stock');assert.ok(page.permittedPages.includes('stocktake'));const items=page.navGroups.find(group=>group.key==='stockGroup').items;assert.deepEqual(Array.from(items.slice(0,2),item=>item.key),['workshop','stocktake']);page.navigate('workshop');h.back({panelstock:true,key:'stocktake',target:'stocktake'});assert.equal(h.observed.tab,'stocktake');assert.equal(h.observed.group,'stockGroup');
+ const denied=loadingNavigation('?page=stocktake'),blocked=denied.render({...session,taskAccess:{'factory.stock':false},loading:false});assert.ok(!blocked.permittedPages.includes('stocktake'));assert.ok(!blocked.navGroups.some(group=>group.items.some(item=>item.key==='stocktake')));assert.notEqual(denied.observed.tab,'stocktake');
 });
