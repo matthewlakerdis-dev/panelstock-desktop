@@ -15020,7 +15020,7 @@ ${xrefStart}
             " panels on hand"
           ] }) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", { className: "flex-1 overflow-y-auto p-8", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", { "data-panelstock-workspace":"", className: "flex-1 overflow-y-auto p-8", children: [
           tab === "cad" && (isAdmin || taskAccess["factory.cad"] === true) && (0, import_jsx_runtime.jsx)("iframe", {src:"cad/?embedded=1",title:"Panel CAD editor",style:{width:"100%",height:"calc(100vh - 130px)",minHeight:"640px",border:0},allow:""}),
           tab === "workshop" && can("factory.stock") && (0,import_jsx_runtime.jsx)(WorkshopStock,{workerUrl:BAKED_WORKER_URL,isAdmin,taskAccess,stockRevision:PanelStock.revision,onPanels:item=>{const type=item.id.startsWith('variant:')?'variant':'offcut',id=item.id.slice(item.id.indexOf(':')+1),record=(type==='variant'?variants:offcuts).find(row=>row.id===id);if(record)setDetailItem({...record,itemType:type});},onAddOffcut:()=>setModal({type:'offcut'}),onExportExcel:exportExcel,onExportPDF:exportSOHPDF}),
           tab === "receive" && (isAdmin || taskAccess["factory.receive"] === true) && (0, import_jsx_runtime.jsx)(PurchaseOrderReceiving,{workerUrl:BAKED_WORKER_URL,isAdmin,launcher:true}),

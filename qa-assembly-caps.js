@@ -85,10 +85,16 @@
     return rows;
   }
   function fitComponentReviewViewport(node){
-    const view=root.visualViewport,update=()=>{node.style.setProperty('--ps-review-height',(view?.height||root.innerHeight)+'px');node.style.setProperty('--ps-review-width',(view?.width||root.innerWidth)+'px');node.style.setProperty('--ps-review-top',(view?.offsetTop||0)+'px');node.style.setProperty('--ps-review-left',(view?.offsetLeft||0)+'px');};
+    const view=root.visualViewport,workspace=root.document?.querySelector('[data-panelstock-workspace]'),update=()=>{
+      const height=view?.height||root.innerHeight,width=view?.width||root.innerWidth,left=view?.offsetLeft||0,top=view?.offsetTop||0,rect=workspace?.getBoundingClientRect(),visible=rect&&rect.width>0&&rect.height>0&&rect.right>left&&rect.left<left+width;
+      node.style.setProperty('--ps-review-height',height+'px');node.style.setProperty('--ps-review-width',width+'px');node.style.setProperty('--ps-review-top',top+'px');node.style.setProperty('--ps-review-left',left+'px');
+      node.style.setProperty('--ps-review-workspace-left',(visible?Math.max(0,rect.left-left):0)+'px');node.style.setProperty('--ps-review-workspace-right',(visible?Math.max(0,left+width-rect.right):0)+'px');
+    };
+    const observer=workspace&&typeof root.ResizeObserver==='function'?new root.ResizeObserver(update):null;observer?.observe(workspace);
     update();root.addEventListener('resize',update);view?.addEventListener('resize',update);view?.addEventListener('scroll',update);
-    return ()=>{root.removeEventListener('resize',update);view?.removeEventListener('resize',update);view?.removeEventListener('scroll',update);};
+    return ()=>{observer?.disconnect();root.removeEventListener('resize',update);view?.removeEventListener('resize',update);view?.removeEventListener('scroll',update);};
   }
+
   function ComponentLinksDialog({React,project,orderNumber,owner,loadItems,request,loadHistory,onClose}){
     const h=React.createElement,[items,setItems]=React.useState([]),[loading,setLoading]=React.useState(true),[error,setError]=React.useState(''),[showOther,setShowOther]=React.useState(false),[editingId,setEditingId]=React.useState(null),session=React.useRef({active:true,busy:false,version:0,owner,project,orderNumber,contexts:new Map()});
     React.useEffect(()=>{const body=root.document?.body;if(!body)return;const previous=body.style.overflow;body.style.overflow='hidden';return()=>{if(body.style.overflow==='hidden')body.style.overflow=previous;};},[]);
