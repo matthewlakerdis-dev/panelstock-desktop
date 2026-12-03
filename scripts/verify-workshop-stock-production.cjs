@@ -8,7 +8,7 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 (async()=>{
  const files=['workshop-stock.js','workshop-stock.css'].map(name=>({name,digest:hash(readFileSync(join(__dirname,'..',name)))}));
  const headers={'Cache-Control':'no-cache'},page=await fetch(site+'/?stock-release='+files[0].digest.slice(0,12),{headers,signal:AbortSignal.timeout(20000)});
- assert.equal(page.status,200,'Web must be available');const html=await page.text();
+ assert.equal(page.status,200,'Web must be available');const html=await page.text();assert.ok(html.includes('key:"stocktake",label:"Stocktake",target:"stocktake"'),'Stocktake must have its own navigation tab');assert.ok(html.includes('showStocktake:false')&&html.includes('stocktakeOnly:true'),'SOH and Stocktake must render separate screens');
  for(const {name,digest}of files){
   const asset=name+'?v='+digest.slice(0,12);assert.ok(html.includes(asset),'Web must reference the released '+name);
   const response=await fetch(new URL(asset,site),{headers,signal:AbortSignal.timeout(20000)});
