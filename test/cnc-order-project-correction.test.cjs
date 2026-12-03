@@ -36,3 +36,10 @@ test('the native request waits for queued edits and verifies a fresh tracker bef
  const request=vm.runInNewContext(wrapper+';correctCncOrderProjectRequest',context);await request(payload);assert.deepEqual(events.slice(0,2),['flushed','requested']);assert.deepEqual(writes[0],['panels',[savedPanel]]);assert.match(events.at(-1),/Milton Green Hotel/);
  writes.length=0;context.PanelStock.snapshot=async()=>({revision:7,cncPanels:[savedPanel]});await assert.rejects(request(payload),/could not be refreshed/);assert.equal(writes.length,0);context.PanelStock.outbox.pending=()=>true;await assert.rejects(request(payload),/Sync your saved changes/);
 });
+
+test('whole-order preview confirms the reviewed sticker parts and components move together with their original evidence',async()=>{
+ const f=fixture();await f.init();f.edit('targetProjectId',target.id);f.edit('reason','Correction from before system upgrade');
+ f.setRequest(async()=>({ok:true,plan:{...plan,assemblyReview:{stickerParts:6,components:4,mainPanels:2}}}));await f.submit();
+ assert.ok(f.button('Move order'));assert.ok(f.all().some(node=>node.children.includes('Sticker and assembly reviews retained')));assert.ok(f.all().some(node=>node.children.includes('6 sticker-linked parts · 4 components')));
+ assert.ok(f.all().some(node=>node.children.includes('Original sticker PDFs, panel areas, component links and QA inspections stay with this order.')));
+});
