@@ -29,6 +29,53 @@ test('overview distinguishes usable panel area from physical sheets cut',()=>{
  }
  assert.equal(JSON.stringify(snapshot),before,'wording does not change production figures');
 });
+
+function dailyOutput(metrics,statisticsDate='2026-12-04'){
+ const current={...project,metrics:{...project.metrics,...metrics}},snapshot={projects:[current],serverTime:'2026-12-04T01:00:00Z',statisticsDate},before=JSON.stringify(snapshot);
+ const output=[tvMarkup({project:current,kind:'today'},snapshot,1,2,false),dashboardMarkup(snapshot)];assert.equal(JSON.stringify(snapshot),before,'rendering never changes production evidence');return output;
+}
+function outputCard(html,label){
+ const start=html.indexOf('<div class="fdt-stat"><h3>'+label+'</h3>');assert.ok(start>=0,'output card '+label);const next=html.indexOf('<div class="fdt-stat">',start+1);return html.slice(start,next<0?html.length:next);
+}
+const dailyCounts={cncTodaySheets:0,cncTodayUsableParts:0,cncTodayUnusableParts:0,unmeasuredCncTodaySheets:0};
+
+test('daily CNC distinguishes a quiet date from missing usable area on both dashboard and TV',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:0})){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>0<small>m²<\/small><\/strong>/);assert.match(cnc,/0 usable parts · 0 unusable · 0 sheets cut/);assert.doesNotMatch(cnc,/Area not recorded|Known area|missing or incomplete/);assert.match(cnc,/aria-label="Daily CNC target"/);
+ }
+});
+
+test('daily CNC shows unknown area and part counts after a partial recut without displaying zero output',()=>{
+ const output=dailyOutput({...dailyCounts,cncTodayM2:0,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1,unmeasuredCncTodaySheets:1}),legacy=dailyOutput({cncTodayM2:0});
+ for(const [index,html]of output.entries()){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/Area not recorded/);assert.match(cnc,/3 usable parts · 1 unusable · 1 sheet cut/);assert.match(cnc,/1 sheet has missing or incomplete usable panel m²/);assert.match(cnc,/Individual panel m² are required after a partial recut/);assert.doesNotMatch(cnc,/<strong>0<small>m²|aria-label="Daily CNC target"/);assert.match(cnc,/Target 10 panel m²/);
+  assert.equal(outputCard(html,'Fabricated today'),outputCard(legacy[index],'Fabricated today'),'fabricated output and its target remain unchanged');
+ }
+});
+
+test('daily CNC marks a partial measured total as known area and hides misleading target progress',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:2.3,cncTodaySheets:2,cncTodayUsableParts:5,cncTodayUnusableParts:1,unmeasuredCncTodaySheets:1})){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>2\.3<small>m²<\/small><\/strong>/);assert.match(cnc,/Known area · total incomplete/);assert.match(cnc,/5 usable parts · 1 unusable · 2 sheets cut/);assert.match(cnc,/missing or incomplete usable panel m²/);assert.doesNotMatch(cnc,/Area not recorded|aria-label="Daily CNC target"/);
+ }
+});
+
+test('a fully unusable sheet has known zero usable output rather than missing area',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:0,cncTodaySheets:1,cncTodayUnusableParts:4})){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>0<small>m²<\/small><\/strong>/);assert.match(cnc,/0 usable parts · 4 unusable · 1 sheet cut/);assert.doesNotMatch(cnc,/Area not recorded|Known area|missing or incomplete/);assert.match(cnc,/aria-label="Daily CNC target"/);
+ }
+});
+
+test('selected-date CNC counts and missing-area state use the same historical display on dashboard and TV',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:0,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1,unmeasuredCncTodaySheets:1},'2026-12-03')){
+  assert.match(html,/Output · 3 Dec 2026/);const cnc=outputCard(html,'CNC on selected date');assert.match(cnc,/Area not recorded/);assert.match(cnc,/3 usable parts · 1 unusable · 1 sheet cut/);assert.match(cnc,/Current target 10 panel m²/);assert.doesNotMatch(cnc,/aria-label="Daily CNC target"/);assert.match(html,/Fabricated on selected date/);
+ }
+});
+
+test('daily CNC retains its established card for older snapshots without daily completeness fields',()=>{
+ for(const html of dailyOutput({cncTodayM2:5})){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>5<small>m²<\/small><\/strong><p>Target 10 panel m²<\/p>/);assert.match(cnc,/aria-label="Daily CNC target"/);assert.doesNotMatch(cnc,/usable parts|Area not recorded|Known area|missing or incomplete|NaN/);
+ }
+});
 test('Work navigation is admin-only and the deployable build carries the TV assets',()=>{
  const index=fs.readFileSync(new URL('../index.html',`file://${__filename}`),'utf8');
  assert.match(index,/PANELSTOCK_FABRICATION_TV_ENABLED&&isAdmin/);assert.match(index,/function FabricationTvPage/);assert.match(index,/PANELSTOCK_FABRICATION_TV_ENABLED=true/);
