@@ -84,8 +84,14 @@
     for(const row of rows)if(!validText(row.id,100)||panels.filter(item=>item.id===row.id).length!==1)throw Error('This order has conflicting saved identities. Refresh CNC before reviewing links.');
     return rows;
   }
+  function fitComponentReviewViewport(node){
+    const view=root.visualViewport,update=()=>{node.style.setProperty('--ps-review-height',(view?.height||root.innerHeight)+'px');node.style.setProperty('--ps-review-width',(view?.width||root.innerWidth)+'px');node.style.setProperty('--ps-review-top',(view?.offsetTop||0)+'px');node.style.setProperty('--ps-review-left',(view?.offsetLeft||0)+'px');};
+    update();root.addEventListener('resize',update);view?.addEventListener('resize',update);view?.addEventListener('scroll',update);
+    return ()=>{root.removeEventListener('resize',update);view?.removeEventListener('resize',update);view?.removeEventListener('scroll',update);};
+  }
   function ComponentLinksDialog({React,project,orderNumber,owner,loadItems,request,loadHistory,onClose}){
     const h=React.createElement,[items,setItems]=React.useState([]),[loading,setLoading]=React.useState(true),[error,setError]=React.useState(''),[showOther,setShowOther]=React.useState(false),[editingId,setEditingId]=React.useState(null),session=React.useRef({active:true,busy:false,version:0,owner,project,orderNumber,contexts:new Map()});
+    React.useEffect(()=>{const body=root.document?.body;if(!body)return;const previous=body.style.overflow;body.style.overflow='hidden';return()=>{if(body.style.overflow==='hidden')body.style.overflow=previous;};},[]);
     session.current.rendered={owner,project,orderNumber};
     const active=version=>session.current.active&&version===session.current.version&&session.current.rendered.owner===owner&&scopeText(session.current.rendered.project)===scopeText(project)&&scopeText(session.current.rendered.orderNumber)===scopeText(orderNumber);
     const checkScope=item=>item&&inCncScope(item,project,orderNumber);
@@ -129,7 +135,7 @@
       return h('article',{key:item.id,className:'ps-component-record'},h('p',{className:'ps-component-record-title'},`Sheet ${item.sheetNumber||'—'} · ${label(item)}`),h('p',{className:'mt-1 text-xs text-slate-600'},`${item.cutAt?'Cut · '+date(item.cutAt):'Cut time unavailable'} · ${item.id}`),h('p',{className:'mt-2 text-sm text-slate-700'},description),linked&&(parent?.status==='replaced'||parent?.replacementId)&&h('p',{className:'mt-2 text-sm text-amber-900'},'The main panel was replaced. Review which existing main record now includes this component.'),typeof loadHistory==='function'&&h(CapHistory,{React,cap:item,loadHistory:history,recordKind:isOther?'record':'cap'}),needsLink&&h('div',{className:'mt-3'},reviewButton(item)));
     };
     const trapKeys=event=>{if(event.key==='Escape'&&!editingId){event.preventDefault();event.stopPropagation();close();}if(event.key==='Tab'){const controls=[...event.currentTarget.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),summary,[tabindex="0"]')].filter(node=>node.getClientRects().length);const first=controls[0],last=controls.at(-1);if(event.shiftKey&&event.target===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&event.target===last){event.preventDefault();first?.focus();}}};
-    return h('section',{role:'dialog','aria-modal':true,'aria-label':editing?'Review selected component association':'Review cut component links',className:'ps-component-overlay',onKeyDown:trapKeys},
+    return h('section',{role:'dialog','aria-modal':true,'aria-label':editing?'Review selected component association':'Review cut component links',className:'ps-component-overlay',ref:fitComponentReviewViewport,onKeyDown:trapKeys},
       h('div',{className:'ps-component-window',hidden:!!editing},
         h('header',{className:'ps-component-header'},h('div',null,h('span',{className:'ps-component-eyebrow'},'CNC · Component review'),h('h2',null,'Review cut component links'),h('p',null,h('span',null,project),h('strong',null,'Order '+orderNumber))),h('button',{type:'button',onClick:close,disabled:!!editingId,autoFocus:true,className:button},'Close component review')),
         h('div',{className:'ps-component-content'},

@@ -2701,6 +2701,18 @@ video {
 @container(max-width:580px){.ps-assembly-header .ps-assembly-back{flex-basis:100%;justify-content:flex-start;margin-bottom:4px;border:0;padding:2px 0;color:#155e75}}
 @media(max-width:640px){.ps-component-overlay{padding:12px}.ps-component-header{padding:16px;flex-wrap:wrap;gap:12px}.ps-component-header h2{font-size:19px}.ps-component-header>.ps-component-button{margin-left:auto}.ps-component-content{padding:16px}.ps-component-toolbar{align-items:flex-start;flex-wrap:wrap;gap:12px}.ps-component-toolbar>.ps-component-button{margin-left:auto}.ps-component-footnote{padding:12px 16px}}
 @media(pointer:coarse){.ps-component-overlay .ps-component-button,.ps-assembly-header .ps-assembly-back{min-height:44px}}
+
+
+/* Keep both review windows inside the visible screen; scroll only their body. */
+.ps-component-overlay{inset:auto;top:var(--ps-review-top,0px);left:var(--ps-review-left,0px);width:var(--ps-review-width,100vw);height:var(--ps-review-height,100dvh);display:flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box}
+.ps-component-window{display:flex;flex-direction:column;min-height:0;max-height:100%;margin:0}
+.ps-component-header,.ps-component-footnote{flex:none}
+.ps-component-content{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
+.ps-component-association{display:flex;width:100%;min-height:0;max-height:100%;margin:0}
+.ps-component-association .ps-assembly-link{display:flex;flex-direction:column;min-height:0;max-height:100%}
+.ps-component-association .ps-assembly-header,.ps-component-association .ps-assembly-footer{flex:none}
+.ps-component-association .ps-assembly-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
+@media(max-height:540px){.ps-component-overlay{padding:8px}.ps-component-header{padding:12px 16px;gap:12px}.ps-component-eyebrow{display:none}.ps-component-header h2{font-size:18px}.ps-component-header p{margin-top:4px}.ps-component-content{padding:12px 16px}.ps-component-footnote{padding:8px 16px}.ps-component-association .ps-assembly-header{padding:10px 16px}.ps-component-association .ps-assembly-header h3{font-size:15px}.ps-component-association .ps-assembly-header p{display:none}.ps-component-association .ps-assembly-footer{padding:10px 16px}.ps-component-association .ps-assembly-back{flex-basis:auto;margin-bottom:0}}
 .backdrop\:bg-slate-900\/50::backdrop {
   background-color: rgb(15 23 42 / 0.5);
 }
