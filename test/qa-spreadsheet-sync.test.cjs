@@ -35,7 +35,7 @@ function harness({fetcher,isAdmin=true}={}){
 
 test('spreadsheet settings are admin-only and show cloud activation accurately',async()=>{
  const denied=harness({isAdmin:false});await denied.mount();assert.equal(denied.calls.length,0);assert.match(text(denied.render()),/Admin access/);denied.unmount();
- const h=harness();await h.mount();assert.equal(h.calls[0].url,'https://worker.test/qa/excel/settings');assert.ok(h.calls[0].options.signal);assert.match(text(h.render()),/Cloud setup is required in Microsoft Power Automate before automatic updates can run/);assert.match(text(h.render()),/purple/);assert.equal(button(h.render(),'Download cloud setup').props.disabled,true);h.unmount();
+ const h=harness();await h.mount();assert.equal(h.calls[0].url,'https://worker.test/qa/excel/settings');assert.ok(h.calls[0].options.signal);assert.match(text(h.render()),/Cloud setup is required in Microsoft Power Automate before automatic updates can run/);assert.match(text(h.render()),/orange/);assert.equal(button(h.render(),'Download cloud setup').props.disabled,true);h.unmount();
 });
 
 test('each project loads its own saved workbook and unsaved drafts survive project changes',async()=>{
