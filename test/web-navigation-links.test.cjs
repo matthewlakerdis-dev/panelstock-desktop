@@ -23,7 +23,7 @@ function click(changes={}){let prevented=0;const event={button:0,defaultPrevente
 
 test('sidebar destinations expose same-origin page URLs for the browser context menu',()=>{
  const c=components(),selected=[];
- const items=[{key:'workshop',target:'workshop',label:'SOH'},{key:'cnc',target:'cnc',label:'CNC Tracker'},{key:'orders',target:'orders',label:'Site Orders'},{key:'schedule',target:'schedule',label:'Schedule'},{key:'settings',target:'settings',section:'general',label:'Settings'}];
+ const items=[{key:'workshop',target:'workshop',label:'SOH'},{key:'cnc',target:'cnc',label:'CNC Tracker'},{key:'cnc-recuts',target:'cnc-recuts',label:'Recuts'},{key:'orders',target:'orders',label:'Site Orders'},{key:'schedule',target:'schedule',label:'Schedule'},{key:'settings',target:'settings',section:'general',label:'Settings'}];
  const tree=c.SideNavGroup({label:'Work',items,activeKey:'cnc',open:true,onSelect:item=>selected.push(item),onToggle(){}});
  const destinations=nodes(tree).filter(node=>node.type===c.SideNavItem);
  assert.equal(destinations.length,items.length);
@@ -75,7 +75,7 @@ test('existing external destinations keep their new-tab and authenticated-launch
  assert.equal(native.prevented,1);assert.deepEqual(c.launches,[['https://worker.example','web']]);
 });
 
-function boot(search,permittedPages=['workshop','cnc','orders','schedule','profile'],tab='workshop'){
+function boot(search,permittedPages=['workshop','cnc','cnc-recuts','orders','schedule','profile'],tab='workshop'){
  const start=html.indexOf('useEffect(()=>{if(!username)return;const params=new URLSearchParams(location.search)');
  assert.ok(start>=0,'The real URL navigation boot effect is present');
  const suffix='},[username,isAdmin,taskAccess]);',end=html.indexOf(suffix,start);
@@ -90,7 +90,7 @@ function boot(search,permittedPages=['workshop','cnc','orders','schedule','profi
 }
 
 test('opening a navigation link in a fresh tab selects its permitted target page',()=>{
- for(const target of ['workshop','cnc','orders','schedule','profile']){
+ for(const target of ['workshop','cnc','cnc-recuts','orders','schedule','profile']){
   const opened=boot('?page='+target);
   assert.equal(opened.tab,target);assert.equal(opened.selection,target);assert.equal(opened.url,'/index.html?page='+target);
   assert.equal(opened.state.target,target);assert.ok(opened.listeners.has('popstate'));
@@ -149,7 +149,7 @@ function loadingNavigation(search='?page=purchase-requests'){
   addEventListener:(type,callback)=>observed.listeners.set(type,callback),removeEventListener:(type,callback)=>{if(observed.listeners.get(type)===callback)observed.listeners.delete(type);},
   useEffect(callback,deps){const index=cursor++,previous=hooks[index];if(!previous||deps.some((value,i)=>!Object.is(value,previous.deps[i])))pending.push(()=>{previous?.cleanup?.();hooks[index]={deps,cleanup:callback()};});}
  };
- vm.runInNewContext('globalThis.renderNavigation=function({loading,username,isAdmin,taskAccess,tab}){'+source+'\nreturn {navigate,breadcrumbParent,navGroups,permittedPages};\n};',context);
+ vm.runInNewContext('globalThis.renderNavigation=function({loading,username,isAdmin,taskAccess,tab}){'+source+'\nreturn {navigate,breadcrumbParent,navGroups,permittedPages,pageLabels};\n};',context);
  return {observed,render(options){cursor=0;pending=[];context.navSelection=observed.selection;context.settingsSection=observed.section;const result=context.renderNavigation({tab:observed.tab,...options});for(const effect of pending)effect();return result;},back(state){observed.listeners.get('popstate')({state});}};
 }
 
@@ -178,7 +178,7 @@ test('requestor history respects changed permissions and removes the listener on
 
 
 test('every internal sidebar page restores its actual parent and matching breadcrumb on refresh',()=>{
- const expected={workshop:'Stock',stocktake:'Stock',receive:'Stock',damage:'Stock',transfer:'Stock',cnc:'CNC','cnc-settings':'CNC','purchase-requests':'Purchasing',schedule:'Work',projects:'Work',orders:'Work','gate-progress':'Work',dispatch:'Dispatch',jobs:'Dispatch',qa:'QA','qa-settings':'QA','org-chart':'Administration',access:'Administration',audit:'Administration',reports:'Administration',settings:'Administration','dispatch-settings':'Administration',profile:'Account',notifications:'Account',support:'Help'};
+ const expected={workshop:'Stock',stocktake:'Stock',receive:'Stock',damage:'Stock',transfer:'Stock',cnc:'CNC','cnc-recuts':'CNC','cnc-settings':'CNC','purchase-requests':'Purchasing',schedule:'Work',projects:'Work',orders:'Work','gate-progress':'Work',dispatch:'Dispatch',jobs:'Dispatch',qa:'QA','qa-settings':'QA','org-chart':'Administration',access:'Administration',audit:'Administration',reports:'Administration',settings:'Administration','dispatch-settings':'Administration',profile:'Account',notifications:'Account',support:'Help'};
  for(const [page,parent]of Object.entries(expected)){
   const h=loadingNavigation('?page='+page),session={username:'Tester',isAdmin:true,taskAccess:{}};
   h.render({...session,loading:true});const rendered=h.render({...session,loading:false});assert.equal(rendered.breadcrumbParent,parent,page);
@@ -190,4 +190,19 @@ test('every internal sidebar page restores its actual parent and matching breadc
 test('Stocktake has its own permitted route beside SOH, including history and direct links',()=>{
  const h=loadingNavigation('?page=stocktake'),session={username:'Counter',isAdmin:false,taskAccess:{'factory.stock':true}};h.render({...session,loading:true});const page=h.render({...session,loading:false});assert.equal(h.observed.tab,'stocktake');assert.equal(page.breadcrumbParent,'Stock');assert.ok(page.permittedPages.includes('stocktake'));const items=page.navGroups.find(group=>group.key==='stockGroup').items;assert.deepEqual(Array.from(items.slice(0,2),item=>item.key),['workshop','stocktake']);page.navigate('workshop');h.back({panelstock:true,key:'stocktake',target:'stocktake'});assert.equal(h.observed.tab,'stocktake');assert.equal(h.observed.group,'stockGroup');
  const denied=loadingNavigation('?page=stocktake'),blocked=denied.render({...session,taskAccess:{'factory.stock':false},loading:false});assert.ok(!blocked.permittedPages.includes('stocktake'));assert.ok(!blocked.navGroups.some(group=>group.items.some(item=>item.key==='stocktake')));assert.notEqual(denied.observed.tab,'stocktake');
+});
+
+test('Recuts has a separate CNC destination with the same tracker permissions and browser history',()=>{
+ for(const isAdmin of [false,true]){
+  const h=loadingNavigation('?page=cnc-recuts'),session={username:'CNC operator',isAdmin,taskAccess:{'factory.cnc':true}};
+  h.render({...session,loading:true});const page=h.render({...session,loading:false});
+  assert.equal(h.observed.tab,'cnc-recuts');assert.equal(h.observed.selection,'cnc-recuts');assert.equal(h.observed.group,'cncGroup');assert.equal(page.breadcrumbParent,'CNC');assert.equal(page.pageLabels['cnc-recuts'],'Recuts');
+  assert.ok(page.permittedPages.includes('cnc-recuts'));assert.ok(page.permittedPages.includes('cnc'));
+  const items=page.navGroups.find(group=>group.key==='cncGroup').items,recuts=items.find(item=>item.key==='cnc-recuts');assert.ok(recuts);assert.equal(recuts.target,'cnc-recuts');assert.equal(recuts.label,'Recuts');assert.equal(recuts.href,undefined,'recuts stay within the signed-in app');assert.ok(recuts.icon);
+  page.navigate('cnc');h.render({...session,loading:false});assert.equal(h.observed.tab,'cnc');h.back({panelstock:true,key:'cnc-recuts',target:'cnc-recuts'});assert.equal(h.observed.tab,'cnc-recuts');assert.equal(h.observed.selection,'cnc-recuts');assert.equal(h.observed.group,'cncGroup');
+ }
+ const denied=loadingNavigation('?page=cnc-recuts'),session={username:'Other role',isAdmin:false,taskAccess:{'factory.cnc':false}},blocked=denied.render({...session,loading:false});
+ assert.ok(!blocked.permittedPages.includes('cnc-recuts'));assert.ok(!blocked.permittedPages.includes('cnc'));assert.ok(!blocked.navGroups.some(group=>group.items.some(item=>item.key==='cnc-recuts')));assert.notEqual(denied.observed.tab,'cnc-recuts');
+ const before=denied.observed.tab;denied.back({panelstock:true,key:'cnc-recuts',target:'cnc-recuts'});assert.equal(denied.observed.tab,before,'a history entry cannot bypass CNC permission');
+ const revoked=loadingNavigation('?page=cnc-recuts');revoked.render({...session,taskAccess:{'factory.cnc':true},loading:false});assert.equal(revoked.observed.tab,'cnc-recuts');revoked.render({...session,loading:false});assert.notEqual(revoked.observed.tab,'cnc-recuts');const fallback=revoked.observed.tab;revoked.back({panelstock:true,key:'cnc-recuts',target:'cnc-recuts'});assert.equal(revoked.observed.tab,fallback,'permission changes apply to browser history');
 });
