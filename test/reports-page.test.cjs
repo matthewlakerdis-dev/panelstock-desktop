@@ -54,3 +54,41 @@ test('QA options narrow by project and order, and both order overview types are 
  await overview().props.onClick();
  assert.deepEqual(requested,[{project:'North',orderNumber:'001'},{orderId:'gate-1'}]);
 });
+
+test('Production m² offers only orders for the selected project and clears stale orders',async()=>{
+ const downloads=[];
+ const h=harness({
+  loadProductionOptions:async()=>[{project:'North',orders:['001','002']},{project:'South',orders:['001','010']}],
+  download:async (report,filters)=>downloads.push([report,{...filters}])
+ });
+ const order=()=>h.report().find(node=>node.type==='label'&&node.children[0].children[0]==='Order number').children[1];
+ h.pick('Report','m2');h.report();await h.tick();
+ assert.equal(order().props.disabled,true);
+ h.pick('Project','North');h.pick('Order number','002');
+ assert.ok(!children(order()).some(node=>node.props.value==='010'));
+ await h.report().find(node=>node.type==='form').props.onSubmit({preventDefault(){}});
+ assert.equal(downloads[0][1].project,'North');
+ assert.equal(downloads[0][1].order,'002');
+ h.pick('Project','South');
+ assert.equal(order().props.value,'');
+ assert.ok(children(order()).some(node=>node.props.value==='010'));
+ assert.ok(!children(order()).some(node=>node.props.value==='002'));
+});
+
+test('Gate QA reports recover order choices from queue items and load full inspection evidence on demand',async()=>{
+ const opened=[], overview=[];
+ const item={id:'gate-inspection',kind:'metalwork',gateOrderId:'gate-order',project:'Riverside',orderNumber:'003',reference:'Leaf',gateOrder:{villa:'Villa 9'},latest:{}};
+ const evidence={...item,evidenceLoaded:true,latest:{photo:'saved-evidence'}};
+ const QaReport=()=>{};
+ const h=harness({QaReport,loadQa:async()=>({items:[item],gateOrders:[]}),
+  loadQaInspection:async id=>{opened.push(id);return evidence;},
+  downloadQaOverview:async selection=>overview.push({...selection})});
+ h.pick('Report','qa');h.report();await h.tick();
+ h.pick('Inspection type','gate');h.pick('Project','Riverside');h.pick('Order number','gate-order');
+ h.pick('Villa / gate item','gate-inspection');
+ await h.report().find(n=>n.type==='button'&&n.children.includes('Download order QA overview PDF')).props.onClick();
+ assert.deepEqual(overview,[{orderId:'gate-order'}]);
+ await h.report().find(n=>n.type==='form').props.onSubmit({preventDefault(){}});
+ assert.deepEqual(opened,['gate-inspection']);
+ assert.equal(h.report().find(n=>n.type===QaReport).props.report.latest.photo,'saved-evidence');
+});
