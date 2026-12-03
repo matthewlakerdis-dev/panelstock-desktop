@@ -84,3 +84,8 @@ test('an explicitly scheduled powder pickup appears before any send date is set'
  const rows=dates(draft);assert.equal(rows.find(row=>row.stage==='powderPickup').date,'2026-12-16');assert.equal(rows.some(row=>row.stage==='powderCoating'),false);
  draft.stages.powderCoating.notApplicable=true;assert.equal(dates(draft).some(row=>row.stage==='powderPickup'),false);
 });
+
+test('a deleted pickup stays blank until the send date is explicitly replanned',()=>{
+ const draft={stages:fields(),powderPickupDateClearedFor:'2026-12-11'};draft.stages.powderCoating.date='2026-12-11';assert.equal(dates(draft).some(row=>row.stage==='powderPickup'),false);
+ draft.stages.powderCoating.date='2026-12-14';assert.equal(dates(draft).find(row=>row.stage==='powderPickup').date,pickup('2026-12-14'));
+});
