@@ -855,6 +855,9 @@ video {
 .max-h-\[85vh\] {
   max-height: 85vh;
 }
+.max-h-\[90vh\] {
+  max-height: 90vh;
+}
 .max-h-\[92vh\] {
   max-height: 92vh;
 }
@@ -1548,6 +1551,9 @@ video {
 .bg-slate-900 {
   --tw-bg-opacity: 1;
   background-color: rgb(15 23 42 / var(--tw-bg-opacity, 1));
+}
+.bg-slate-900\/50 {
+  background-color: rgb(15 23 42 / 0.5);
 }
 .bg-slate-950\/50 {
   background-color: rgb(2 6 23 / 0.5);

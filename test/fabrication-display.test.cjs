@@ -59,6 +59,15 @@ test('daily CNC marks a partial measured total as known area and hides misleadin
  }
 });
 
+test('only the administrator dashboard offers area repair for incomplete daily CNC output',()=>{
+ const [tv,dashboard]=dailyOutput({...dailyCounts,cncTodayM2:0,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1,unmeasuredCncTodaySheets:1});
+ assert.match(dashboard,/<button type="button" data-cnc-area-review="existing-project">Record CNC areas<\/button>/);
+ assert.doesNotMatch(tv,/data-cnc-area-review|Record CNC areas/);
+ for(const html of [...dailyOutput({...dailyCounts,cncTodayM2:1.985,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1}),...dailyOutput({cncTodayM2:0})])assert.doesNotMatch(html,/data-cnc-area-review|Record CNC areas/);
+ const [historicalTv,historicalDashboard]=dailyOutput({...dailyCounts,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1,unmeasuredCncTodaySheets:1},'2026-12-03');
+ assert.match(historicalDashboard,/data-cnc-area-review="existing-project"/);assert.doesNotMatch(historicalTv,/data-cnc-area-review/);
+});
+
 test('a fully unusable sheet has known zero usable output rather than missing area',()=>{
  for(const html of dailyOutput({...dailyCounts,cncTodayM2:0,cncTodaySheets:1,cncTodayUnusableParts:4})){
   const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>0<small>m²<\/small><\/strong>/);assert.match(cnc,/0 usable parts · 4 unusable · 1 sheet cut/);assert.doesNotMatch(cnc,/Area not recorded|Known area|missing or incomplete/);assert.match(cnc,/aria-label="Daily CNC target"/);

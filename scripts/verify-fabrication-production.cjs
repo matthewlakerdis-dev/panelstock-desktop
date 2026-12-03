@@ -10,7 +10,11 @@ async function verify(){
     const response=await get(site+'/'+expected[file]);assert.ok(bytes.equals(Buffer.from(await response.arrayBuffer())),'Published asset differs: '+file);
     if(file.endsWith('.js'))for(const marker of ['function dashboardMarkup','data-dashboard','TV slideshow preview · optional','Total fabrication hours allocated','fabHoursAllocated','function shortTvUrl','data-tv-link','Panel fabrication person-hours worked','Labour budget · admin only'])assert.ok(bytes.toString().includes(marker),'Missing live dashboard: '+marker);
   }
+  const repairBytes=fs.readFileSync(path.join(__dirname,'..','cnc-panel-area-repair.js'));
+  const repairVersion=createHash('sha256').update(repairBytes).digest('hex').slice(0,12),repairAsset='cnc-panel-area-repair.js?v='+repairVersion;
+  const repairResponse=await get(site+'/'+repairAsset);assert.ok(repairBytes.equals(Buffer.from(await repairResponse.arrayBuffer())),'Published CNC area repair helper differs');
   const html=await(await get(site+'/?page=fabrication-tv&release='+expected['fabrication-display.js'].split('=')[1])).text();
+  assert.ok(html.includes(repairAsset),'The web dashboard must load its CNC area repair helper');
   for(const marker of ['PANELSTOCK_FABRICATION_TV_ENABLED=true','function FabricationTvPage','key:"fabrication-tv",label:"Fabrication tracker"',...Object.values(expected)])assert.ok(html.includes(marker),'Missing live navigation or asset: '+marker);
   const tv=await(await get(site+'/fabrication-tv.html?release='+Date.now())).text();
   for(const marker of ['PANELSTOCK_FABRICATION_WORKER_URL="'+api+'"','mountTV',...Object.values(expected)])assert.ok(tv.includes(marker),'Missing TV configuration: '+marker);
