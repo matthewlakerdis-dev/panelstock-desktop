@@ -611,7 +611,7 @@ body:has(.ws-stock-screen,.ws-receiving-screen) #root header.sticky:has(img[alt=
 
 /* Monthly stocktake export controls. */
 .ws-monthly-export{flex:none;padding:18px 28px;border-bottom:1px solid var(--ws-line);background:#fff}
-.ws-monthly-export .ws-fields{grid-template-columns:minmax(0,1fr) auto;align-items:end;margin:0}
+.ws-monthly-export .ws-fields{grid-template-columns:minmax(0,240px) max-content;justify-content:start;column-gap:12px;align-items:end;margin:0}
 .ws-monthly-export .ws-field{min-width:0}
 .ws .ws-monthly-export input,.ws .ws-monthly-export select{min-height:44px;max-width:100%}
 .ws-monthly-export button{min-height:44px}
