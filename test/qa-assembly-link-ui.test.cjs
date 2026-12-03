@@ -28,3 +28,16 @@ test('a later relink after an idempotent receipt applies fresh QA then409s for e
 test('a fresh full-main reinspection starts blank after stale cap coverage while retaining evidence and area',()=>{const start=app.indexOf('  function qaInspectionDraft('),end=app.indexOf('\n  function ',start+12),draft=vm.runInNewContext(app.slice(start,end)+';qaInspectionDraft'),record={id:'main',kind:'panel',status:'awaiting',qaAssembly:{role:'main',requiresInspection:true},latest:{id:'historical',results:{finish:'pass'},notes:'Earlier inspection'},panelArea:{areaM2:1.23},history:[{id:'historical'}]},before=JSON.stringify(record),value=draft(record,[['finish','Finish']]);assert.equal(value.results.finish,'');assert.equal(value.notes,'');assert.equal(JSON.stringify(record),before);const ordinary=draft({...record,qaAssembly:{role:'main'}},[['finish','Finish']]);assert.equal(ordinary.results.finish,'pass');});
 
 test('Back returns to the component list without saving and ignores a late context response',async()=>{let resolve;const h=harness(()=>new Promise(done=>resolve=done));h.draw();await settle();h.byLabel('Back to component list').props.onClick();resolve(context());await settle();assert.equal(h.closed.length,1);assert.equal(h.calls.filter(call=>call.payload.action==='save').length,0);assert.equal(h.byLabel('Existing main panel for '+item.id),undefined);});
+
+
+test('candidate loading exits on a deadline, enables refresh and ignores the late read',async()=>{
+ const timers=[],scope={module:{exports:{}},setTimeout:fn=>{timers.push(fn);return fn;},clearTimeout:()=>{}};vm.runInNewContext(fs.readFileSync(path.join(root,'qa-assembly-caps.js'),'utf8'),scope);
+ const service=scope.module.exports,React=runtime();let release,calls=0;const props={React,item,owner:'admin',onClose:()=>{},request:()=>++calls===1?new Promise(resolve=>release=resolve):Promise.resolve(context())},draw=()=>{React.reset();return nodes(service.LinkDialog(props));};
+ draw();await settle();timers[0]();await settle();let tree=draw();assert.match(words(tree),/timed out/);assert.equal(tree.find(node=>node.type==='button'&&words(node)==='Refresh main candidates').props.disabled,false);
+ release(context());await settle();assert.equal(draw().find(node=>node.type==='select'),undefined);await tree.find(node=>node.type==='button'&&words(node)==='Refresh main candidates').props.onClick();assert.ok(draw().find(node=>node.type==='select'));
+});
+test('component list loading exits on a deadline and can be refreshed',async()=>{
+ const timers=[],scope={module:{exports:{}},setTimeout:fn=>{timers.push(fn);return fn;},clearTimeout:()=>{}};vm.runInNewContext(fs.readFileSync(path.join(root,'qa-assembly-caps.js'),'utf8'),scope);
+ const service=scope.module.exports,React=runtime();let calls=0;const props={React,project:'Demo',orderNumber:'1',owner:'admin',onClose:()=>{},loadItems:()=>++calls===1?new Promise(()=>{}):Promise.resolve([])},draw=()=>{React.reset();return nodes(service.ComponentLinksDialog(props));};
+ draw();await settle();timers[0]();await settle();const tree=draw();assert.match(words(tree),/timed out/);const refresh=tree.find(node=>node.type==='button'&&words(node)==='Refresh current records');assert.equal(refresh.props.disabled,false);await refresh.props.onClick();assert.match(words(draw()),/No completed component records/);
+});
