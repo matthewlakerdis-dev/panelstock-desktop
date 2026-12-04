@@ -17904,27 +17904,13 @@ return e("div",{className:"relative block text-xs font-medium text-slate-600"},e
   }
 
   function FabricationTvPage({username}) {
-    const root=useRef(null),viewRef=useRef(null);
-    const [areaScope,setAreaScope]=useState(()=>{const initial=window.PanelStockCncPanelAreaRepair?.takeInitialPrefill?.();return initial?{...initial,owner:username}:null;});
-    const requestCncAreaRepair=import_react.useCallback(async(path,options={})=>{
-      if(PanelStock.username!==username)throw Error("Your account changed. Reopen the CNC area review.");
-      await PanelStock.outbox?.flush?.(username);
-      if(PanelStock.username!==username)throw Error("Your account changed. Reopen the CNC area review.");
-      if(PanelStock.outbox?.pending?.())throw Error("Sync your saved changes before recording CNC areas.");
-      const response=await PanelStock.apiFetch(BAKED_WORKER_URL+path,{method:options.method||"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options.body||{}),signal:AbortSignal.timeout(20000)}),result=await response.json().catch(()=>null);
-      if(PanelStock.username!==username)throw Error("Your account changed. Reopen the CNC area review.");
-      if(!response.ok)throw Object.assign(Error(result?.error||"CNC areas could not be loaded or saved."),{status:response.status});
-      if(result?.ok!==true)throw Error("The CNC area response could not be verified. Retry the same request.");
-      return result;
-    },[username]);
+    const root=useRef(null);
     useEffect(()=>{
       if(!root.current||PanelStock.username!==username)return;
-      const view=window.PanelStockFabricationDisplay.mount(root.current,{username,workerUrl:BAKED_WORKER_URL,currentUsername:()=>PanelStock.username,apiFetch:(url,options)=>PanelStock.apiFetch(url,options),confirm:options=>PanelStock.confirm(options),showCopy:options=>PanelStock.showCopy(options),onCncAreaReview:scope=>{if(PanelStock.username===username)setAreaScope({...scope,owner:username});}});
-      viewRef.current=view;
-      return()=>{viewRef.current=null;view.destroy();};
+      const view=window.PanelStockFabricationDisplay.mount(root.current,{username,workerUrl:BAKED_WORKER_URL,currentUsername:()=>PanelStock.username,apiFetch:(url,options)=>PanelStock.apiFetch(url,options),confirm:options=>PanelStock.confirm(options),showCopy:options=>PanelStock.showCopy(options)});
+      return()=>view.destroy();
     },[username]);
-    const Repair=window.PanelStockCncPanelAreaRepair?.Dialog;
-    return (0,import_jsx_runtime.jsxs)("div",{children:[(0,import_jsx_runtime.jsx)("div",{ref:root,children:"Loading fabrication tracker…"}),areaScope?.owner===username&&typeof Repair==="function"&&(0,import_jsx_runtime.jsx)(Repair,{React:import_react,scope:areaScope,request:requestCncAreaRepair,onClose:()=>setAreaScope(null),onSaved:result=>{setAreaScope(null);void viewRef.current?.refresh?.(result?.date);}},username),areaScope?.owner===username&&typeof Repair!=="function"&&(0,import_jsx_runtime.jsx)("p",{role:"alert",className:"mt-3 text-sm text-red-700",children:"The CNC area review could not be loaded. Refresh the page and try again."})]});
+    return (0,import_jsx_runtime.jsx)("div",{ref:root,children:"Loading fabrication tracker…"});
   }
   function PurchaseRequestsPage({username}) {
     const root=useRef(null);

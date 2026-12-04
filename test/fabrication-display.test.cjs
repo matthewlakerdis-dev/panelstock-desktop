@@ -44,7 +44,7 @@ test('overview marks an unknown recut deduction as missing instead of showing th
  const current={...project,metrics:{...project.metrics,cncM2:0,cncGrossM2:2.65,cncRecutM2:0,completedSheets:1,unmeasuredCncSheets:1,unmeasuredCncRecutParts:1}};
  const snapshot={cncAreaBasis:'net-of-recuts',projects:[current],serverTime:'2026-12-04T01:00:00Z'};
  for(const html of [tvMarkup(slidesFor(snapshot)[0],snapshot,0,2,false),dashboardMarkup(snapshot)]){
-  const cnc=outputCard(html,'CNC complete');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/Net area needs review/);assert.doesNotMatch(cnc,/<strong>0<small>m²|<strong>2\.65/);assert.match(html,/1 recut part needs its panel m² recorded/);
+  const cnc=outputCard(html,'CNC complete');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/Net area awaiting source match/);assert.doesNotMatch(cnc,/<strong>0<small>m²|<strong>2\.65/);assert.match(html,/1 recut part has no matching saved sticker area/);
  }
 });
 
@@ -79,12 +79,12 @@ test('daily CNC labels known net subtotals incomplete when original sheet totals
  }
 });
 
-test('an unknown recut deduction is explicit, never a false zero or full gross total, and only admin offers area review',()=>{
+test('an unmatched recut source stays explicit without manual-entry actions on dashboard or TV',()=>{
  const [tv,dashboard]=dailyOutput({...dailyCounts,cncTodayM2:0,cncTodayGrossM2:2.65,cncTodaySheets:1,unmeasuredCncTodaySheets:1,unmeasuredCncTodayRecutParts:1});
  for(const html of [tv,dashboard]){
-  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/Recut panel area not recorded/);assert.match(cnc,/1 sheet cut/);assert.match(cnc,/1 recut part needs its panel m² recorded/);assert.doesNotMatch(cnc,/<strong>0<small>m²|<strong>2\.65|aria-label="Daily CNC target"/);
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/No matching saved sticker area/);assert.match(cnc,/1 sheet cut/);assert.match(cnc,/1 recut part has no matching saved sticker area/);assert.doesNotMatch(cnc,/<strong>0<small>m²|<strong>2\.65|aria-label="Daily CNC target"/);
  }
- assert.doesNotMatch(tv,/Record CNC areas|data-cnc-area-review/);assert.match(dashboard,/<button type="button" data-cnc-area-review="existing-project">Record CNC areas<\/button>/);
+ for(const html of [tv,dashboard])assert.doesNotMatch(html,/Record CNC areas|data-cnc-area-review|<input|<textarea/);
  for(const html of dailyOutput({...dailyCounts,cncTodayM2:2.3,cncTodaySheets:2,unmeasuredCncTodaySheets:1,unmeasuredCncTodayRecutParts:1}))assert.match(outputCard(html,'CNC today'),/Known net area · total incomplete/);
 });
 
