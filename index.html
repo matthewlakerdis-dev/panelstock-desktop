@@ -17591,8 +17591,12 @@ return e("div",{className:"relative block text-xs font-medium text-slate-600"},e
       event.preventDefault();if(saveLock.current||!editor||!current())return;
       saveLock.current=true;++loadVersion.current;setSaving(true);setNotice("");
       try{
-        const response=await PanelStock.apiFetch(BAKED_WORKER_URL+"/schedule"+(editor.id?"/"+editor.id:""),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(editor)}),result=await response.json().catch(()=>({}));
+        const original=editor.id?entries.find(entry=>entry.id===editor.id):null;
+        const commentsOnly=isAdmin&&original&&[...new Set([...Object.keys(original),...Object.keys(editor)])].filter(key=>key!=="adminComments").every(key=>JSON.stringify(original[key])===JSON.stringify(editor[key]));
+        const payload=commentsOnly?{adminCommentsChange:{adminComments:editor.adminComments||"",expectedUpdatedAt:original.updatedAt||original.createdAt||""}}:editor;
+        const response=await PanelStock.apiFetch(BAKED_WORKER_URL+"/schedule"+(editor.id?"/"+editor.id:""),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}),result=await response.json().catch(()=>({}));
         if(!current())return;if(!response.ok)throw Error(result.error||"Schedule entry could not be saved.");
+        if(isAdmin&&editor.adminComments!==undefined&&(result.entry?.adminComments||"")!==editor.adminComments.trim())throw Error("The admin comment was not confirmed as saved. Your text is still here; please try saving again.");
         setEntries(result.entries||[]);setEditor(null);
         if(entryOrder){if(onEntrySaved)onEntrySaved(result);else onEntryClose?.();return;}
         if(current())setNotice(result.productionPlanUpdated?"Schedule saved. Production plan date updated.":"Schedule saved.");
