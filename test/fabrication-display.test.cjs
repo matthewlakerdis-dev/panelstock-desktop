@@ -11,78 +11,111 @@ test('manual wage calculations distinguish missing values and budget overspend',
  assert.equal(calculateLabour({...project.budget,labourBudget:10000}).balance,-2150);
 });
 test('the slideshow uses only configured projects and renders safe labels and distinct units',()=>{
- const snapshot={cncAreaBasis:'completed-sheets',projects:[project],slideSeconds:15,serverTime:'2026-11-30T01:00:00Z'},slides=slidesFor(snapshot);
+ const snapshot={cncAreaBasis:'net-of-recuts',projects:[project],slideSeconds:15,serverTime:'2026-11-30T01:00:00Z'},slides=slidesFor(snapshot);
  assert.equal(slides.length,2);assert.deepEqual(slides.map(s=>s.kind),['overview','today']);assert.equal(slidesFor({projects:[]}).length,0);
  const overview=tvMarkup(slides[0],snapshot,0,3,false);assert.match(overview,/Existing &lt;project&gt;/);assert.match(overview,/current QA-approved actual area/);
  const budget=dashboardMarkup(snapshot);assert.match(budget,/\$12,150/);assert.match(budget,/\$11,850/);assert.match(budget,/wage-only|Wage-only/);
  assert.match(tvMarkup(null,null,0,0,true),/Display unavailable/);
  assert.match(tvMarkup(null,{projects:[]},0,0,false),/No projects selected/);
 });
-test('overview counts the recorded panel area of complete sheets including unusable cuts',()=>{
- const current={...project,metrics:{...project.metrics,cncM2:68.5,completedSheets:21,unmeasuredCncSheets:2}};
- const snapshot={cncAreaBasis:'completed-sheets',projects:[current],slideSeconds:15,serverTime:'2026-11-30T01:00:00Z'};
+test('overview reports net CNC area with recut deductions and preserves QA figures',()=>{
+ const current={...project,metrics:{...project.metrics,cncM2:2.65-.663,cncGrossM2:2.65,cncRecutM2:.663,completedSheets:21,unmeasuredCncRecutParts:0}};
+ const snapshot={cncAreaBasis:'net-of-recuts',projects:[current],slideSeconds:15,serverTime:'2026-11-30T01:00:00Z'};
  const before=JSON.stringify(snapshot);
  for(const html of [tvMarkup(slidesFor(snapshot)[0],snapshot,0,2,false),dashboardMarkup(snapshot)]){
-  assert.match(html,/Recorded panel area · 21 sheets cut/);
-  assert.match(html,/full recorded panel area of completed sheets, including panels reported unusable/);
-  assert.match(html,/2 cut sheets have missing recorded panel areas\./);
-  assert.doesNotMatch(html,/Usable panel area|incomplete usable|individual areas/);
+  const cnc=outputCard(html,'CNC complete');assert.match(cnc,/<strong>1\.99<small>m²<\/small><\/strong>/);
+  assert.match(cnc,/Net panel area · 21 sheets cut/);assert.match(cnc,/Recut deductions: 0\.663 m²/);
+  assert.match(html,/CNC deducts unusable panel area\. Replacement area counts once after a successful CNC cut/);
+  assert.match(html,/current QA-approved actual area/);assert.doesNotMatch(cnc,/full recorded panel area|including panels reported unusable/);
  }
- assert.equal(JSON.stringify(snapshot),before,'wording does not change production figures');
+ assert.equal(JSON.stringify(snapshot),before,'rendering does not change cutting or inspection figures');
 });
 
-function dailyOutput(metrics,statisticsDate='2026-12-04',basis='completed-sheets'){
+function dailyOutput(metrics,statisticsDate='2026-12-04',basis='net-of-recuts'){
  const current={...project,metrics:{...project.metrics,...metrics}},snapshot={...(basis?{cncAreaBasis:basis}:{}),projects:[current],serverTime:'2026-12-04T01:00:00Z',statisticsDate},before=JSON.stringify(snapshot);
  const output=[tvMarkup({project:current,kind:'today'},snapshot,1,2,false),dashboardMarkup(snapshot)];assert.equal(JSON.stringify(snapshot),before,'rendering never changes production evidence');return output;
 }
 function outputCard(html,label){
  const start=html.indexOf('<div class="fdt-stat"><h3>'+label+'</h3>');assert.ok(start>=0,'output card '+label);const next=html.indexOf('<div class="fdt-stat">',start+1);return html.slice(start,next<0?html.length:next);
 }
-const dailyCounts={cncTodaySheets:0,cncTodayUsableParts:0,cncTodayUnusableParts:0,unmeasuredCncTodaySheets:0};
+const dailyCounts={cncTodaySheets:0,cncTodayUsableParts:0,cncTodayUnusableParts:0,unmeasuredCncTodaySheets:0,unmeasuredCncTodayRecutParts:0};
 
-test('daily CNC shows a quiet cut date as zero with its sheet count and target',()=>{
- for(const html of dailyOutput({...dailyCounts,cncTodayM2:0})){
-  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>0<small>m²<\/small><\/strong>/);assert.match(cnc,/0 sheets cut/);assert.doesNotMatch(cnc,/Area not recorded|Known area|missing recorded|usable parts|unusable ·/);assert.match(cnc,/aria-label="Daily CNC target"/);
+test('overview marks an unknown recut deduction as missing instead of showing the sheet gross or zero net',()=>{
+ const current={...project,metrics:{...project.metrics,cncM2:0,cncGrossM2:2.65,cncRecutM2:0,completedSheets:1,unmeasuredCncSheets:1,unmeasuredCncRecutParts:1}};
+ const snapshot={cncAreaBasis:'net-of-recuts',projects:[current],serverTime:'2026-12-04T01:00:00Z'};
+ for(const html of [tvMarkup(slidesFor(snapshot)[0],snapshot,0,2,false),dashboardMarkup(snapshot)]){
+  const cnc=outputCard(html,'CNC complete');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/Net area needs review/);assert.doesNotMatch(cnc,/<strong>0<small>m²|<strong>2\.65/);assert.match(html,/1 recut part needs its panel m² recorded/);
  }
 });
 
-test('a partially unusable completed sheet contributes its full recorded panel area on dashboard and TV',()=>{
- const output=dailyOutput({...dailyCounts,cncTodayM2:2.65,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1}),baseline=dailyOutput({...dailyCounts,cncTodayM2:2.65,cncTodaySheets:1});
+test('daily CNC shows a quiet cut date as measured zero with its sheet count and target',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:0,cncTodayGrossM2:0,cncTodayRecutM2:0})){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>0<small>m²<\/small><\/strong>/);assert.match(cnc,/0 sheets cut/);assert.match(cnc,/After recut deductions/);assert.doesNotMatch(cnc,/not recorded|Known net|usable parts|unusable ·|Record CNC areas/);assert.match(cnc,/aria-label="Daily CNC target"/);
+ }
+});
+
+test('a partially unusable sheet deducts only its recut area on dashboard and TV',()=>{
+ const output=dailyOutput({...dailyCounts,cncTodayM2:2.65-.663,cncTodayGrossM2:2.65,cncTodayRecutM2:.663,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1}),baseline=dailyOutput({...dailyCounts,cncTodayM2:1.987,cncTodaySheets:1});
  for(const [index,html]of output.entries()){
-  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>2\.65<small>m²<\/small><\/strong>/);assert.match(cnc,/1 sheet cut/);assert.match(cnc,/Target 10 panel m²/);assert.match(cnc,/aria-label="Daily CNC target"/);
-  assert.doesNotMatch(cnc,/usable parts|3 usable|1 unusable|Area not recorded|Individual panel|Record CNC areas|data-cnc-area-review/);
-  assert.equal(outputCard(html,'Fabricated today'),outputCard(baseline[index],'Fabricated today'),'fabricated output and its target remain unchanged');
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>1\.99<small>m²<\/small><\/strong>/);assert.match(cnc,/Recut deductions: 0\.663 m²/);assert.match(cnc,/1 sheet cut/);assert.match(cnc,/Target 10 panel m²/);assert.match(cnc,/aria-label="Daily CNC target"/);
+  assert.doesNotMatch(cnc,/usable parts|3 usable|1 unusable|not recorded|Record CNC areas|data-cnc-area-review|<strong>2\.65/);
+  assert.equal(outputCard(html,'Fabricated today'),outputCard(baseline[index],'Fabricated today'),'fabricated output and target remain unchanged');
  }
 });
 
-test('daily CNC marks a subtotal incomplete only when completed sheets genuinely lack recorded area',()=>{
- for(const html of dailyOutput({...dailyCounts,cncTodayM2:2.3,cncTodaySheets:2,cncTodayUsableParts:5,cncTodayUnusableParts:1,unmeasuredCncTodaySheets:1})){
-  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>2\.3<small>m²<\/small><\/strong>/);assert.match(cnc,/Known sheet area · total incomplete/);assert.match(cnc,/2 sheets cut/);assert.match(cnc,/1 sheet has missing recorded panel m²/);assert.doesNotMatch(cnc,/partial recut|Individual panel|Record CNC areas|aria-label="Daily CNC target"/);
+test('a pending replacement adds no area and a successfully cut replacement adds its area once',()=>{
+ const pending={...dailyCounts,cncM2:1.987,cncGrossM2:2.65,cncRecutM2:.663,cncTodayM2:0,cncTodaySheets:0,pendingSheets:1};
+ const completed={...pending,cncM2:2.65,cncGrossM2:3.313,cncTodayM2:.663,cncTodayGrossM2:.663,cncTodayRecutM2:0,cncTodaySheets:1,pendingSheets:0};
+ for(const [stage,metrics]of [['pending',pending],['completed',completed]])for(const html of dailyOutput(metrics)){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,new RegExp(stage==='pending'?'<strong>0<small>m²':'<strong>0\\.66<small>m²'));
+  assert.match(cnc,new RegExp(stage==='pending'?'0 sheets cut':'1 sheet cut'));assert.doesNotMatch(cnc,/Recut deductions/);
+  if(html.includes('fd-overview')){const overview=outputCard(html,'CNC complete');assert.match(overview,new RegExp(stage==='pending'?'<strong>1\\.99<small>m²':'<strong>2\\.65<small>m²'));assert.match(overview,/Recut deductions: 0\.663 m²/);}
  }
 });
 
-test('a genuinely unrecorded full sheet area is shown as missing without a recut repair action',()=>{
- for(const html of dailyOutput({...dailyCounts,cncTodayM2:0,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1,unmeasuredCncTodaySheets:1})){
-  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/Sheet panel area not recorded/);assert.match(cnc,/1 sheet cut/);assert.match(cnc,/1 sheet has missing recorded panel m²/);assert.doesNotMatch(cnc,/<strong>0<small>m²|Record CNC areas|data-cnc-area-review|individual panel|partial recut|aria-label="Daily CNC target"/);
+test('daily CNC labels known net subtotals incomplete when original sheet totals are missing',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:2.3,cncTodaySheets:2,unmeasuredCncTodaySheets:1})){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>2\.3<small>m²<\/small><\/strong>/);assert.match(cnc,/Known net area · total incomplete/);assert.match(cnc,/2 sheets cut/);assert.match(cnc,/1 sheet has missing recorded panel m²/);assert.doesNotMatch(cnc,/Record CNC areas|aria-label="Daily CNC target"/);
  }
 });
 
-test('a fully unusable completed sheet still contributes its full CNC cutting output',()=>{
- for(const html of dailyOutput({...dailyCounts,cncTodayM2:2.65,cncTodaySheets:1,cncTodayUnusableParts:4})){
-  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>2\.65<small>m²<\/small><\/strong>/);assert.match(cnc,/1 sheet cut/);assert.doesNotMatch(cnc,/0 usable|4 unusable|Area not recorded|Known area|missing recorded/);assert.match(cnc,/aria-label="Daily CNC target"/);
+test('an unknown recut deduction is explicit, never a false zero or full gross total, and only admin offers area review',()=>{
+ const [tv,dashboard]=dailyOutput({...dailyCounts,cncTodayM2:0,cncTodayGrossM2:2.65,cncTodaySheets:1,unmeasuredCncTodaySheets:1,unmeasuredCncTodayRecutParts:1});
+ for(const html of [tv,dashboard]){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/Recut panel area not recorded/);assert.match(cnc,/1 sheet cut/);assert.match(cnc,/1 recut part needs its panel m² recorded/);assert.doesNotMatch(cnc,/<strong>0<small>m²|<strong>2\.65|aria-label="Daily CNC target"/);
+ }
+ assert.doesNotMatch(tv,/Record CNC areas|data-cnc-area-review/);assert.match(dashboard,/<button type="button" data-cnc-area-review="existing-project">Record CNC areas<\/button>/);
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:2.3,cncTodaySheets:2,unmeasuredCncTodaySheets:1,unmeasuredCncTodayRecutParts:1}))assert.match(outputCard(html,'CNC today'),/Known net area · total incomplete/);
+});
+
+test('a genuinely unrecorded full sheet area remains missing without a recut repair action',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:0,cncTodaySheets:1,unmeasuredCncTodaySheets:1})){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>—<small><\/small><\/strong>/);assert.match(cnc,/Sheet panel area not recorded/);assert.match(cnc,/1 sheet has missing recorded panel m²/);assert.doesNotMatch(cnc,/<strong>0<small>m²|Record CNC areas|data-cnc-area-review|aria-label="Daily CNC target"/);
  }
 });
 
-test('historical CNC output uses complete-sheet totals and the selected cut date',()=>{
- for(const html of dailyOutput({...dailyCounts,cncTodayM2:2.65,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1},'2026-12-03')){
-  assert.match(html,/Output · 3 Dec 2026/);const cnc=outputCard(html,'CNC on selected date');assert.match(cnc,/<strong>2\.65<small>m²<\/small><\/strong>/);assert.match(cnc,/1 sheet cut/);assert.match(cnc,/Current target 10 panel m²/);assert.match(cnc,/aria-label="Daily CNC target"/);assert.match(html,/Fabricated on selected date/);assert.doesNotMatch(cnc,/Record CNC areas|usable parts|3 usable|1 unusable/);
+test('a fully unusable sheet has known zero net output while retaining its physical sheet count',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:0,cncTodayGrossM2:2.65,cncTodayRecutM2:2.65,cncTodaySheets:1,cncTodayUnusableParts:4})){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>0<small>m²<\/small><\/strong>/);assert.match(cnc,/Recut deductions: 2\.65 m²/);assert.match(cnc,/1 sheet cut/);assert.doesNotMatch(cnc,/0 usable|4 unusable|not recorded|Known net|Record CNC areas/);assert.match(cnc,/aria-label="Daily CNC target"/);
  }
 });
 
-test('older or unrecognised API snapshots keep their usable basis explicit until fresh data arrives',()=>{
- for(const basis of [null,'usable-panels','unknown'])for(const html of dailyOutput({...dailyCounts,cncTodayM2:1.985,cncTodaySheets:1,cncTodayUsableParts:3,cncTodayUnusableParts:1},'2026-12-04',basis)){
-  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>1\.99<small>m²<\/small><\/strong>/);assert.match(cnc,/Legacy usable panel area · refresh to load completed-sheet totals/);assert.doesNotMatch(cnc,/aria-label="Daily CNC target"|Record CNC areas/);
-  if(html.includes('fd-overview')){assert.match(html,/Legacy usable panel area · 20 sheets cut/);assert.doesNotMatch(html,/Recorded panel area ·|full recorded panel area of completed sheets/);}
+test('historical CNC output uses net totals and recut deductions on the selected cut date',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:1.987,cncTodayGrossM2:2.65,cncTodayRecutM2:.663,cncTodaySheets:1},'2026-12-03')){
+  assert.match(html,/Output · 3 Dec 2026/);const cnc=outputCard(html,'CNC on selected date');assert.match(cnc,/<strong>1\.99<small>m²<\/small><\/strong>/);assert.match(cnc,/Recut deductions: 0\.663 m²/);assert.match(cnc,/1 sheet cut/);assert.match(cnc,/Current target 10 panel m²/);assert.match(cnc,/aria-label="Daily CNC target"/);assert.match(html,/Fabricated on selected date/);assert.doesNotMatch(cnc,/Record CNC areas|usable parts/);
+ }
+});
+
+test('previous gross snapshots are clearly labelled before recut deductions until net data arrives',()=>{
+ for(const html of dailyOutput({...dailyCounts,cncTodayM2:2.65,cncTodaySheets:1},'2026-12-04','completed-sheets')){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>2\.65<small>m²<\/small><\/strong>/);assert.match(cnc,/Previous sheet totals before recut deductions · refresh to load net totals/);assert.doesNotMatch(cnc,/After recut deductions|aria-label="Daily CNC target"|Record CNC areas/);
+  if(html.includes('fd-overview')){assert.match(html,/Previous sheet totals before recut deductions · 20 sheets cut/);assert.doesNotMatch(html,/Net panel area ·|CNC deducts unusable/);}
+ }
+});
+
+test('unknown legacy snapshots retain a neutral previous-totals label without inventing a metric basis',()=>{
+ for(const basis of [null,'usable-panels','unknown'])for(const html of dailyOutput({...dailyCounts,cncTodayM2:1.985,cncTodaySheets:1},'2026-12-04',basis)){
+  const cnc=outputCard(html,'CNC today');assert.match(cnc,/<strong>1\.99<small>m²<\/small><\/strong>/);assert.match(cnc,/Previous CNC totals · refresh to load net totals/);assert.doesNotMatch(cnc,/After recut deductions|aria-label="Daily CNC target"|Record CNC areas/);
  }
  for(const html of dailyOutput({cncTodayM2:5},'2026-12-04',null))assert.doesNotMatch(html,/undefined|NaN/);
 });
@@ -103,7 +136,7 @@ test('live TV opens on the website and fetches its read-only data from the separ
 });
 test('the dashboard shows every selected project and all three project sections together',()=>{
  const second={...project,id:'second-project',name:'Second job',projectNumber:'JOB-2',budget:{...project.budget,labourBudget:10000}};
- const snapshot={cncAreaBasis:'completed-sheets',projects:[project,second],serverTime:'2026-11-30T01:00:00Z'};
+ const snapshot={cncAreaBasis:'net-of-recuts',projects:[project,second],serverTime:'2026-11-30T01:00:00Z'};
  const html=dashboardMarkup(snapshot);
  assert.match(html,/Existing &lt;project&gt;/);assert.match(html,/Second job/);assert.match(html,/JOB-2/);assert.match(html,/2 projects shown/);
  for(const label of ['CNC complete','Fabricated / QA approved',"Today's output",'CNC today','Fabricated today','Labour budget','Estimated wages used','Average hourly wage','Panel fabrication hours','Sheets awaiting CNC','Fabrication scope','Fabrication progress'])for(const card of html.matchAll(/<article[\s\S]*?<\/article>/g))assert.ok(card[0].includes(label),label);
@@ -117,14 +150,14 @@ test('the dashboard shows every selected project and all three project sections 
 test('dashboard empty, missing-input and stale states stay explicit',()=>{
  assert.match(dashboardMarkup({projects:[]}),/No projects selected/);
  const blank=Object.fromEntries(Object.keys(project.budget).map(key=>[key,0]));
- const snapshot={cncAreaBasis:'completed-sheets',projects:[{...project,budget:blank}],serverTime:'2026-11-30T01:00:00Z'};
+ const snapshot={cncAreaBasis:'net-of-recuts',projects:[{...project,budget:blank}],serverTime:'2026-11-30T01:00:00Z'};
  const html=dashboardMarkup(snapshot,true);
  for(const marker of ['Connection lost','last saved data','Scope not configured','Daily target not configured','Wage budget not configured','Enter a wage budget and hourly wage'])assert.ok(html.includes(marker),marker);
  assert.ok(!html.includes('$0'),'Missing wages are not presented as zero cost');
 });
 
 test('fabrication hours allocation remains on the admin dashboard without changing worked hours or wage estimates',()=>{
- const snapshot={cncAreaBasis:'completed-sheets',projects:[project],serverTime:'2026-11-30T01:00:00Z'};
+ const snapshot={cncAreaBasis:'net-of-recuts',projects:[project],serverTime:'2026-11-30T01:00:00Z'};
  for(const html of [dashboardMarkup(snapshot)]){
   assert.match(html,/Total fabrication hours allocated<\/span><strong>320 h/);
   assert.match(html,/Panel fabrication hours<\/span><strong>270 h/);
@@ -151,7 +184,7 @@ test('worked CNC and fabrication hours become one editable panel fabrication tot
  assert.equal(editableSettings(draft).budgets[project.id].fabHours,270);
 });
 test('TV slides exclude labour even when given an administrator snapshot',()=>{
- const snapshot={cncAreaBasis:'completed-sheets',projects:[project],serverTime:'2026-11-30T01:00:00Z'};
+ const snapshot={cncAreaBasis:'net-of-recuts',projects:[project],serverTime:'2026-11-30T01:00:00Z'};
  assert.equal(slidesFor(snapshot).length,2);
  for(const slide of [...slidesFor(snapshot),{project,kind:'budget'}]){
   const html=tvMarkup(slide,snapshot,0,2,false);
@@ -161,7 +194,7 @@ test('TV slides exclude labour even when given an administrator snapshot',()=>{
 });
 
 test('selected-date output is labelled separately from current overview, targets and labour',()=>{
- const snapshot={cncAreaBasis:'completed-sheets',projects:[project],serverTime:'2026-11-30T01:00:00Z',statisticsDate:'2026-11-29'};
+ const snapshot={cncAreaBasis:'net-of-recuts',projects:[project],serverTime:'2026-11-30T01:00:00Z',statisticsDate:'2026-11-29'};
  const html=dashboardMarkup(snapshot);
  for(const marker of ['Output · 29 Nov 2026','Current project overview','Current labour budget · admin only','Current target 10 panel m²','CNC on selected date','Fabricated on selected date','$12,150'])assert.ok(html.includes(marker),marker);
  assert.equal(statisticsDay('2026-11-29T13:59:59Z'),'2026-11-29');assert.equal(statisticsDay('2026-11-29T14:00:00Z'),'2026-11-30');
