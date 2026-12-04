@@ -1,0 +1,10 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync(__dirname+'/../index.html','utf8'),a=html.indexOf('    async function save(event){',html.indexOf('  function SchedulePage')),b=html.indexOf('    async function commitScheduleResize',a),source=html.slice(a,b);
+function fixture({confirmed=true,changedNotes=false}={}){
+ const original={id:'entry',title:'Task',date:'2026-12-04',notes:'Normal',adminComments:'',updatedAt:'v1'},editor={...original,adminComments:'Material missing',...(changedNotes?{notes:'Changed'}:{})};let open=editor,notice='',request;
+ const context={saveLock:{current:false},loadVersion:{current:0},editor,entries:[original],isAdmin:true,current:()=>true,BAKED_WORKER_URL:'',entryOrder:null,setSaving(){},setNotice:v=>notice=v,setEntries(){},setEditor:v=>open=v,PanelStock:{apiFetch:async(url,options)=>{request=JSON.parse(options.body);return {ok:true,json:async()=>({entry:{...editor,adminComments:confirmed?editor.adminComments:''},entries:[editor]})};}}};
+ return {save:vm.runInNewContext(source+';save',context),state:()=>({open,notice,request})};
+}
+test('comment-only saves use a versioned admin comment request',async()=>{const f=fixture();await f.save({preventDefault(){}});assert.deepEqual(f.state().request,{adminCommentsChange:{adminComments:'Material missing',expectedUpdatedAt:'v1'}});assert.equal(f.state().open,null);});
+test('unconfirmed comments keep the editor and draft text open',async()=>{const f=fixture({confirmed:false});await f.save({preventDefault(){}});assert.equal(f.state().open.adminComments,'Material missing');assert.match(f.state().notice,/not confirmed as saved/);});
+test('editing notes and comments together saves both fields',async()=>{const f=fixture({changedNotes:true});await f.save({preventDefault(){}});assert.equal(f.state().request.notes,'Changed');assert.equal(f.state().request.adminComments,'Material missing');assert.equal(f.state().open,null);});
