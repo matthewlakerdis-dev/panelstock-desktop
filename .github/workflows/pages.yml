@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: production-pages
+  group: production-pages-v2
   cancel-in-progress: false
 jobs:
   build:
